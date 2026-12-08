@@ -1,0 +1,99 @@
+package academy.data;
+
+import static academy.data.DataStore.*;
+
+import java.time.*;
+import java.util.Arrays;
+import java.util.List;
+
+import academy.model.*;
+
+/**
+ * Sample data used the first time the program runs (when the data folder is empty).
+ * Dates are worked out from today, so the sample always has recent and upcoming classes.
+ */
+final class Seed {
+
+    private Seed() { }
+
+    static void create() {
+        LocalDate today = LocalDate.now();
+
+        /* ---------- students ---------- */
+        students.add(new Student("S001", "CELINE TAN SI NING", "", ""));
+        students.add(new Student("S002", "LENG JUNG XUNG", "", ""));
+        students.add(new Student("S003", "TAN YEN XIN", "", ""));
+        students.add(new Student("S004", "THEN WEN BIN", "", ""));
+        students.add(new Student("S005", "TIU TIAN YI", "", ""));
+        students.add(new Student("S006", "VICTOR THAM", "", ""));
+
+        /* ---------- instructors ---------- */
+        instructors.add(new Instructor("I001", "Sensei Lim Wei", "Karate"));
+        instructors.add(new Instructor("I002", "Coach Farid", "Muay Thai, Krav Maga"));
+        instructors.add(new Instructor("I003", "Master Kang", "Taekwondo"));
+
+        /* ---------- classes (with enrolled students) ---------- */
+        classes.add(new ClassInfo("C001", "Karate Beginner", "Karate", "I001",
+                days(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), LocalTime.of(18, 0), 90, 12, 120, "Dojo A",
+                Arrays.asList("S001", "S002", "S003", "S004")));
+        classes.add(new ClassInfo("C002", "Muay Thai Fundamentals", "Muay Thai", "I002",
+                days(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), LocalTime.of(19, 0), 90, 10, 150, "Ring Room",
+                Arrays.asList("S003", "S004", "S005", "S006")));
+        classes.add(new ClassInfo("C003", "Taekwondo Intermediate", "Taekwondo", "I003",
+                days(DayOfWeek.SATURDAY), LocalTime.of(10, 0), 120, 15, 130, "Dojo B",
+                Arrays.asList("S001", "S002", "S005", "S006")));
+        classes.add(new ClassInfo("C004", "Krav Maga Self Defence", "Krav Maga", "I002",
+                days(DayOfWeek.SUNDAY), LocalTime.of(9, 0), 90, 8, 100, "Studio 1",
+                Arrays.asList("S001", "S003", "S005")));
+
+        /* ---------- attendance for the last 3 weeks ---------- */
+        String[] pattern = { "Present", "Present", "Present", "Late", "Present", "Absent", "Present" };
+        int n = 1, k = 0;
+        for (Session s : sessionsBetween(today.minusDays(21), today.minusDays(1))) {
+            for (String sid : s.getClassInfo().getStudentIds()) {
+                attendance.add(new AttendanceRecord(String.format("A%04d", n++), s.getClassInfo().getId(), sid,
+                        s.getDate(), pattern[k++ % pattern.length], ""));
+            }
+        }
+
+        /* ---------- bookings: past (completed), upcoming and cancelled ---------- */
+        int b = 1;
+        for (Session s : sessionsBetween(today.minusDays(10), today.plusDays(10))) {
+            for (String sid : s.getClassInfo().getStudentIds()) {
+                if ((sid.hashCode() + s.getDate().getDayOfMonth()) % 3 == 0) continue; // not everyone books
+                bookings.add(new Booking(String.format("B%04d", b++), sid, s.getClassInfo().getId(), s.getDate(),
+                        "Booked", s.getDate().minusDays(5)));
+            }
+        }
+        // one cancelled booking for the first student
+        for (Booking bk : bookings) {
+            if (bk.getStudentId().equals("S001") && bk.getSessionDate().isAfter(today)) {
+                bk.setStatus("Cancelled");
+                break;
+            }
+        }
+
+        /* ---------- payments ---------- */
+        YearMonth thisMonth = YearMonth.now(), lastMonth = thisMonth.minusMonths(1);
+        int p = 1;
+        String[][] paid = {
+                { "S001", "C001", "L" }, { "S001", "C001", "T" }, { "S001", "C003", "T" },
+                { "S002", "C001", "T" }, { "S003", "C002", "T" }, { "S004", "C002", "L" },
+                { "S005", "C003", "T" }, { "S006", "C002", "T" } };
+        for (String[] row : paid) {
+            YearMonth m = row[2].equals("L") ? lastMonth : thisMonth;
+            ClassInfo c = DataStore.classInfo(row[1]);
+            String id = String.format("P%04d", p++);
+            payments.add(new Payment(id, row[0], row[1], m, c.getMonthlyFee(), Payment.METHODS[p % Payment.METHODS.length],
+                    m.atDay(2), paymentReference(m, id)));
+        }
+
+        /* ---------- ratings ---------- */
+        ratings.add(new Rating("R0001", "S001", "I001", "C001", 5, "Very patient and explains techniques clearly.", today.minusDays(6)));
+        ratings.add(new Rating("R0002", "S003", "I002", "C004", 4, "Practical and confidence building.", today.minusDays(9)));
+        ratings.add(new Rating("R0003", "S002", "I001", "C001", 4, "Good pace for beginners.", today.minusDays(7)));
+        ratings.add(new Rating("R0004", "S006", "I003", "C003", 5, "Great kicking drills!", today.minusDays(10)));
+    }
+
+    private static List<DayOfWeek> days(DayOfWeek... d) { return Arrays.asList(d); }
+}
