@@ -6,6 +6,7 @@ import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
 import academy.attendance.AttendanceOfficerFrame;
+import academy.facilities.FacilitiesOfficerFrame;
 import academy.common.Theme;
 import academy.common.UI;
 import academy.data.DataStore;
@@ -52,7 +53,8 @@ public class Main {
 
         JButton student = UI.button("Student");
         JButton officer = UI.button("Attendance Officer");
-        for (JButton b : new JButton[] { student, officer }) {
+        JButton facilities = UI.button("Facilities Officer");
+        for (JButton b : new JButton[] { student, officer, facilities }) {
             b.setFont(Theme.bold(14));
             b.setPreferredSize(new Dimension(280, 46));
             root.add(b, g);
@@ -71,6 +73,10 @@ public class Main {
         officer.addActionListener(e -> {
             f.dispose();
             new AttendanceOfficerFrame().setVisible(true);
+        });
+        facilities.addActionListener(e -> {
+            f.dispose();
+            new FacilitiesOfficerFrame().setVisible(true);
         });
 
         f.setContentPane(root);
