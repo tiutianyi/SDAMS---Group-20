@@ -42,6 +42,11 @@ src/academy/
 | Manage Payment | Add, Search, View (receipt) |
 | Instructor Rating | Add, View |
 
+### Role 5 - Facilities Officer ('academy.failities')
+| Page | Functions |
+|---|---|
+
+
 ## Adding another role
 Create a new package (e.g. `academy.instructor`), make a class that `extends AppFrame`,
 add your pages with `addPage(...)`, and add a button for it in `Main.showLauncher()`.
