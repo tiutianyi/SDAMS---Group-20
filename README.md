@@ -45,7 +45,10 @@ src/academy/
 ### Role 5 - Facilities Officer ('academy.failities')
 | Page | Functions |
 |---|---|
-
+| Overview | Equipment Items, totals, facility problems, recent equipment |
+| Equipment Inventory | Add, view, search, update, delete |
+| Facility Problems | View, search, update |
+| Equipment Stock Report | View, search |
 
 ## Adding another role
 Create a new package (e.g. `academy.instructor`), make a class that `extends AppFrame`,
