@@ -24,6 +24,7 @@ public final class DataStore {
 
     public static final List<Student> students = new ArrayList<>();
     public static final List<Instructor> instructors = new ArrayList<>();
+    public static final List<StaffMember> staff = new ArrayList<>();
     public static final List<ClassInfo> classes = new ArrayList<>();
     public static final List<AttendanceRecord> attendance = new ArrayList<>();
     public static final List<Booking> bookings = new ArrayList<>();
@@ -42,7 +43,13 @@ public final class DataStore {
             return;
         }
         for (String[] f : read("students.txt")) students.add(new Student(f[0], f[1], f[2], f[3]));
-        for (String[] f : read("instructors.txt")) instructors.add(new Instructor(f[0], f[1], f[2]));
+        for (String[] f : read("instructors.txt")) {
+            instructors.add(new Instructor(f[0], f[1], f[2],
+                    f.length > 3 ? f[3] : "", f.length > 4 ? f[4] : ""));
+        }
+        for (String[] f : read("staff.txt")) {
+            if (f.length >= 6) staff.add(new StaffMember(f[0], f[1], f[2], f[3], f[4], f[5]));
+        }
         for (String[] f : read("classes.txt")) {
             List<DayOfWeek> days = new ArrayList<>();
             for (String d : f[4].split(",")) if (!d.isEmpty()) days.add(DayOfWeek.valueOf(d));
@@ -62,12 +69,12 @@ public final class DataStore {
     }
 
     private static void clearAll() {
-        students.clear(); instructors.clear(); classes.clear(); attendance.clear();
+        students.clear(); instructors.clear(); staff.clear(); classes.clear(); attendance.clear();
         bookings.clear(); payments.clear(); ratings.clear();
     }
 
     public static void saveAll() {
-        saveStudents(); saveInstructors(); saveClasses(); saveAttendance();
+        saveStudents(); saveInstructors(); saveStaff(); saveClasses(); saveAttendance();
         saveBookings(); savePayments(); saveRatings();
     }
 
@@ -78,7 +85,14 @@ public final class DataStore {
 
     public static void saveInstructors() {
         write("instructors.txt", instructors.stream()
-                .map(i -> line(i.getId(), i.getName(), i.getSpeciality())).collect(Collectors.toList()));
+                .map(i -> line(i.getId(), i.getName(), i.getSpeciality(), i.getPhone(), i.getEmail()))
+                .collect(Collectors.toList()));
+    }
+
+    public static void saveStaff() {
+        write("staff.txt", staff.stream()
+                .map(s -> line(s.getId(), s.getRoleCode(), s.getName(), s.getEmail(), s.getPhone(), s.getDetail()))
+                .collect(Collectors.toList()));
     }
 
     public static void saveClasses() {

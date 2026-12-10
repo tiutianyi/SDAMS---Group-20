@@ -18,12 +18,30 @@ Needs Java 11 or newer.
 ```
 src/academy/
 ├── Main.java            role selection window (start here)
+├── admin/               Role 2 - Administrator
 ├── common/              shared design: colours, buttons, tables, window layout
 ├── model/               Student, ClassInfo, AttendanceRecord, Booking, Payment, Rating ...
 ├── data/                DataStore (load/save .txt files) and sample data
+├── facilities/          Role 5 - Facilities Officer
 ├── attendance/          Role 6 - Attendance Officer
 └── student/             Role 3 - Student
 ```
+
+### Role 2 - Administrator (`academy.admin`)
+| Page | Functions |
+|---|---|
+| Overview | Dashboard totals for staff, students, classes and revenue; recent payments |
+| Manage Staff | Add, view, search, update and delete instructors, facilities officers and attendance officers |
+| Manage Students | Add, view, search, update and delete students |
+| Payment Records | View and search payment records, filter by student, and see the filtered total |
+
+Deleting a student also removes their linked bookings, attendance, payments, ratings and class enrolments.
+An instructor with linked classes or ratings cannot be deleted until those records are reassigned or removed.
+
+### Object-oriented design
+- `AdministratorFrame` inherits the shared window layout from `AppFrame`.
+- Role screens implement the `Page` interface; `AppFrame` uses the common interface to display and refresh different page objects.
+- Student, instructor, staff and payment data are represented by model classes with private fields and public accessors.
 
 ### Role 6 - Attendance Officer (`academy.attendance`)
 | Page | Functions |
@@ -42,7 +60,7 @@ src/academy/
 | Manage Payment | Add, Search, View (receipt) |
 | Instructor Rating | Add, View |
 
-### Role 5 - Facilities Officer ('academy.failities')
+### Role 5 - Facilities Officer (`academy.facilities`)
 | Page | Functions |
 |---|---|
 | Overview | Equipment Items, totals, facility problems, recent equipment |
