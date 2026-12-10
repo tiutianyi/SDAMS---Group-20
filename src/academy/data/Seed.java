@@ -31,6 +31,8 @@ final class Seed {
         instructors.add(new Instructor("I001", "Sensei Lim Wei", "Karate"));
         instructors.add(new Instructor("I002", "Coach Farid", "Muay Thai, Krav Maga"));
         instructors.add(new Instructor("I003", "Master Kang", "Taekwondo"));
+        staff.add(new StaffMember("F001", "F", "Facilities Officer", "", "", "Facilities"));
+        staff.add(new StaffMember("O001", "O", "Attendance Officer", "", "", "Attendance"));
 
         /* ---------- classes (with enrolled students) ---------- */
         classes.add(new ClassInfo("C001", "Karate Beginner", "Karate", "I001",

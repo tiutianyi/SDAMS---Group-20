@@ -55,6 +55,8 @@ public class ClassInfo {
         if (!studentIds.contains(studentId)) studentIds.add(studentId);
     }
 
+    public void unenrol(String studentId) { studentIds.remove(studentId); }
+
     /** e.g. "Mon & Wed, 6:00 PM" */
     public String getSchedule() {
         StringBuilder sb = new StringBuilder();
