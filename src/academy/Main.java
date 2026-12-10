@@ -1,18 +1,17 @@
 package academy;
 
-import java.awt.*;
-
-import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-
-import academy.attendance.AttendanceOfficerFrame;
 import academy.admin.AdministratorFrame;
-import academy.facilities.FacilitiesOfficerFrame;
+import academy.attendance.AttendanceOfficerFrame;
 import academy.common.Theme;
 import academy.common.UI;
 import academy.data.DataStore;
+import academy.facilities.FacilitiesOfficerFrame;
+import academy.manager.ManagerFrame;
 import academy.model.Student;
 import academy.student.StudentFrame;
+import java.awt.*;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
 /**
  * Start here. Shows the role selection window.
@@ -52,11 +51,12 @@ public class Main {
         root.add(sub, g);
         g.insets = new Insets(6, 0, 6, 0);
 
+        JButton manager = UI.button("Manager");
         JButton student = UI.button("Student");
         JButton officer = UI.button("Attendance Officer");
         JButton facilities = UI.button("Facilities Officer");
         JButton administrator = UI.button("Administrator");
-        for (JButton b : new JButton[] { student, officer, facilities, administrator }) {
+        for (JButton b : new JButton[] { manager, student, officer, facilities, administrator }) {
             b.setFont(Theme.bold(14));
             b.setPreferredSize(new Dimension(280, 46));
             root.add(b, g);
@@ -84,7 +84,10 @@ public class Main {
             f.dispose();
             new AdministratorFrame().setVisible(true);
         });
-
+        manager.addActionListener(e -> {
+            f.dispose();
+            new ManagerFrame().setVisible(true);
+        });
         f.setContentPane(root);
         f.pack();
         f.setLocationRelativeTo(null);

@@ -30,6 +30,8 @@ public final class DataStore {
     public static final List<Booking> bookings = new ArrayList<>();
     public static final List<Payment> payments = new ArrayList<>();
     public static final List<Rating> ratings = new ArrayList<>();
+    public static final List<Administrator> administrators = new ArrayList<>();
+    public static final List<RevenueRecord> monthlyRevenue = new ArrayList<>();
 
     /* ===================================================== */
     /*  Load / save                                          */
@@ -39,6 +41,8 @@ public final class DataStore {
         clearAll();
         if (!Files.exists(DATA_DIR.resolve("students.txt"))) {
             Seed.create();
+            Seed.createAdministrators();
+            Seed.createRevenue();
             saveAll();
             return;
         }
@@ -66,16 +70,17 @@ public final class DataStore {
                     f[5], LocalDate.parse(f[6]), f[7]));
         for (String[] f : read("ratings.txt"))
             ratings.add(new Rating(f[0], f[1], f[2], f[3], Integer.parseInt(f[4]), f[5], LocalDate.parse(f[6])));
+        loadManagerData();
     }
 
     private static void clearAll() {
         students.clear(); instructors.clear(); staff.clear(); classes.clear(); attendance.clear();
-        bookings.clear(); payments.clear(); ratings.clear();
+        bookings.clear(); payments.clear(); ratings.clear(); administrators.clear(); monthlyRevenue.clear();
     }
 
     public static void saveAll() {
         saveStudents(); saveInstructors(); saveStaff(); saveClasses(); saveAttendance();
-        saveBookings(); savePayments(); saveRatings();
+        saveBookings(); savePayments(); saveRatings(); saveAdministrators(); saveMonthlyRevenue();
     }
 
     public static void saveStudents() {
@@ -124,6 +129,64 @@ public final class DataStore {
         write("ratings.txt", ratings.stream().map(r -> line(r.getId(), r.getStudentId(), r.getInstructorId(),
                 r.getClassId(), String.valueOf(r.getStars()), r.getComment(), r.getDate().toString()))
                 .collect(Collectors.toList()));
+    }
+
+    private static void loadManagerData() {
+        if (Files.exists(DATA_DIR.resolve("administrators.txt"))) {
+            for (String[] f : read("administrators.txt")) {
+                administrators.add(new Administrator(f[0], f[1], f[2]));
+            }
+        } else {
+            Seed.createAdministrators();
+        }
+
+        if (Files.exists(DATA_DIR.resolve("revenue.txt"))) {
+            for (String[] f : read("revenue.txt")) {
+                monthlyRevenue.add(new RevenueRecord(YearMonth.parse(f[0]), Integer.parseInt(f[1]),
+                        Double.parseDouble(f[2])));
+            }
+        } else {
+            Seed.createRevenue();
+        }
+    }
+
+    public static void saveAdministrators() {
+        write("administrators.txt", administrators.stream()
+                .map(a -> line(a.getId(), a.getName(), a.getUsername()))
+                .collect(Collectors.toList()));
+    }
+
+    public static void saveMonthlyRevenue() {
+        write("revenue.txt", monthlyRevenue.stream()
+                .map(r -> line(r.getMonth().toString(), String.valueOf(r.getRegistrations()),
+                        String.valueOf(r.getRevenue())))
+                .collect(Collectors.toList()));
+    }
+
+    public static String nextAdministratorId() {
+        return nextId(administrators.stream().map(Administrator::getId).collect(Collectors.toList()), "ADM", 3);
+    }
+
+    public static void addAdministrator(Administrator administrator) {
+        administrators.add(administrator);
+        saveAdministrators();
+    }
+
+    public static void updateAdministrator(Administrator updated) {
+        for (int i = 0; i < administrators.size(); i++) {
+            if (administrators.get(i).getId().equals(updated.getId())) {
+                administrators.set(i, updated);
+                saveAdministrators();
+                return;
+            }
+        }
+        throw new IllegalArgumentException("Administrator not found: " + updated.getId());
+    }
+
+    public static void deleteAdministrator(String id) {
+        boolean removed = administrators.removeIf(administrator -> administrator.getId().equals(id));
+        if (!removed) throw new IllegalArgumentException("Administrator not found: " + id);
+        saveAdministrators();
     }
 
     /* ---------- file helpers ---------- */
@@ -245,6 +308,22 @@ public final class DataStore {
     /** Receipt reference like SDA-2612-0004 */
     public static String paymentReference(YearMonth m, String paymentId) {
         return String.format("SDA-%02d%02d-%s", m.getYear() % 100, m.getMonthValue(), paymentId.substring(1));
+    }
+
+    public static final class RevenueRecord {
+        private final YearMonth month;
+        private final int registrations;
+        private final double revenue;
+
+        public RevenueRecord(YearMonth month, int registrations, double revenue) {
+            this.month = month;
+            this.registrations = registrations;
+            this.revenue = revenue;
+        }
+
+        public YearMonth getMonth() { return month; }
+        public int getRegistrations() { return registrations; }
+        public double getRevenue() { return revenue; }
     }
 
     /** All disciplines, sorted, without duplicates. */

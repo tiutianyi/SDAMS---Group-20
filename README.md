@@ -22,10 +22,19 @@ src/academy/
 ├── common/              shared design: colours, buttons, tables, window layout
 ├── model/               Student, ClassInfo, AttendanceRecord, Booking, Payment, Rating ...
 ├── data/                DataStore (load/save .txt files) and sample data
+├── manager/             Role 1 - Manager
 ├── facilities/          Role 5 - Facilities Officer
 ├── attendance/          Role 6 - Attendance Officer
 └── student/             Role 3 - Student
 ```
+
+### Role 1 - Manager (`academy.manager`)
+| Page | Functions |
+|---|---|
+| Overview | Summary cards and administrator list |
+| Manage Administrators | Add, view, search, update and delete |
+| Staff Report | View, search, filter by role and name |
+| Revenue Report | Monthly and yearly revenue, registrations and trend chart |
 
 ### Role 2 - Administrator (`academy.admin`)
 | Page | Functions |
