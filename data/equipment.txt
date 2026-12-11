@@ -1,0 +1,15 @@
+EQ001|Training Mats|Training Mats|20|Good|Training Room A
+EQ002|Punching Bags|Striking Equipment|5|Good|Training Room B
+EQ003|Boxing Gloves|Protective Gear|12|Good|Training Room C
+EQ004|Karate Uniforms|Training Uniforms|15|Good|Training Room A
+EQ005|Taekwondo Head Guards|Protective Gear|8|Fair|Training Room D
+EQ006|Focus Pads|Striking Equipment|10|Good|Training Room B
+EQ007|hand Wraps|Protective Gear|20|Good|Training Room C
+EQ008|Skipping Ropes|Fitness Equipment|6|Fair|Training Room D
+EQ009|Judo Belts|Training Uniforms|4|Good|Training Room A
+EQ010|MMA Shin Guards|Protective Gear|3|Damaged|Training Room C
+EQ011|Kicking Shields|Striking Equipment|7|Good|Training Room B
+EQ012|Resistance Bands|Fitness Equipment|2|Fair|Training Room D
+EQ013|Water Bottles|Training Accessories|10|Good|Training Room A
+EQ014|Training Cones|Training Accessories|4|Good|Training Room B
+EQ015|Dumbbells|Fitness Equipment|8|Good|Training Room C

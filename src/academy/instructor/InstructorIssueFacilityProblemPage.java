@@ -15,8 +15,7 @@ import academy.common.Page;
 import academy.common.Theme;
 import academy.common.UI;
 import academy.data.DataStore;
-import academy.facilities.FacilityProblem;
-import academy.facilities.FacilityProblemManager;
+import academy.model.FacilityProblem;
 import academy.model.Instructor;
 
 public class InstructorIssueFacilityProblemPage implements Page {
@@ -26,6 +25,7 @@ public class InstructorIssueFacilityProblemPage implements Page {
     private JPanel root;
     private JTextField searchField;
     private JTable table;
+    private boolean showingArchive = false;
 
     private final DefaultTableModel model = UI.model(
             "Problem ID", "Description", "Report Type", "Date Reported", "Status"
@@ -34,16 +34,24 @@ public class InstructorIssueFacilityProblemPage implements Page {
     public InstructorIssueFacilityProblemPage(Instructor instructor) {
         this.instructor = instructor;
 
+        
         searchField = new JTextField(22);
         JButton searchButton = UI.button("Search");
         JButton resetButton = UI.button("Reset", UI.Kind.SECONDARY);
 
+        JButton activeButton = UI.button("Active Reports");
+        JButton archiveButton = UI.button("Archive", UI.Kind.SECONDARY);
+
         JPanel searchPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
         searchPanel.setBackground(Theme.WHITE);
+
+        searchPanel.add(activeButton);
+        searchPanel.add(archiveButton);
         searchPanel.add(new JLabel("Search:"));
         searchPanel.add(searchField);
         searchPanel.add(searchButton);
         searchPanel.add(resetButton);
+
 
         JButton addButton = UI.button("+ Report New Problem");
 
@@ -85,6 +93,18 @@ public class InstructorIssueFacilityProblemPage implements Page {
         searchButton.addActionListener(e -> searchReports());
         searchField.addActionListener(e -> searchReports());
 
+        activeButton.addActionListener(e -> {
+            showingArchive = false;
+            searchField.setText("");
+            refresh();
+        });
+
+        archiveButton.addActionListener(e -> {
+            showingArchive = true;
+            searchField.setText("");
+            refresh();
+        });
+
         resetButton.addActionListener(e -> {
             searchField.setText("");
             refresh();
@@ -108,15 +128,23 @@ public class InstructorIssueFacilityProblemPage implements Page {
     }
 
     private List<FacilityProblem> getMyReports() {
-        List<FacilityProblem> results = new ArrayList<>();
+    List<FacilityProblem> results = new ArrayList<>();
 
-        for (FacilityProblem p : FacilityProblemManager.getProblemList()) {
-            if (p.getReportedBy().equalsIgnoreCase(instructor.getId())) {
-                results.add(p);
-            }
+    for (FacilityProblem p : DataStore.facilityProblems) {
+
+        boolean isMyReport =
+                p.getReportedBy().equalsIgnoreCase(instructor.getId());
+
+        boolean isCorrectView =
+                p.isDeleted() == showingArchive;
+
+        if (isMyReport && isCorrectView) {
+            results.add(p);
         }
-        return results;
     }
+
+    return results;
+}
 
     private void addTableRow(FacilityProblem p) {
         model.addRow(new Object[]{
@@ -178,8 +206,16 @@ public class InstructorIssueFacilityProblemPage implements Page {
         addDetailRow(panel, gbc, 2, "Report Type", p.getLocation());
         addDetailRow(panel, gbc, 3, "Date Reported", p.getDateReported());
 
+        if (p.isDeleted()) {
+            addDetailRow(
+                    panel, gbc, 4,
+                    "Archived Date",
+                    p.getDeletedDate()
+            );
+        }
+
         gbc.gridx = 0;
-        gbc.gridy = 4;
+        gbc.gridy = p.isDeleted() ? 5 : 4;
         gbc.weightx = 0;
         JLabel statusTitle = new JLabel("Status");
         statusTitle.setFont(Theme.bold(13));
@@ -192,7 +228,7 @@ public class InstructorIssueFacilityProblemPage implements Page {
         panel.add(statusLabel, gbc);
 
         gbc.gridx = 0;
-        gbc.gridy = 5;
+        gbc.gridy = p.isDeleted() ? 6 : 5;
         gbc.weightx = 0;
         gbc.anchor = GridBagConstraints.NORTHWEST;
         JLabel descriptionTitle = new JLabel("Description");
@@ -216,15 +252,27 @@ public class InstructorIssueFacilityProblemPage implements Page {
         gbc.fill = GridBagConstraints.BOTH;
         panel.add(descriptionScroll, gbc);
 
-        Object[] options = {"Edit Report", "Close"};
+        
+        Object[] options;
+
+        if (showingArchive) {
+            options = new Object[]{"Close"};
+        } else {
+            options = new Object[]{"Edit Report", "Delete", "Close"};
+        }
+
         int choice = JOptionPane.showOptionDialog(
                 root, panel, "Facility Problem Details",
                 JOptionPane.DEFAULT_OPTION, JOptionPane.PLAIN_MESSAGE,
-                null, options, options[1]
+                null, options, options[options.length - 1]
         );
 
-        if (choice == 0) {
-            editReport(p);
+        if (!showingArchive) {
+            if (choice == 0) {
+                editReport(p);
+            } else if (choice == 1) {
+                archiveReport(p);
+            }
         }
     }
 
@@ -394,7 +442,7 @@ public class InstructorIssueFacilityProblemPage implements Page {
                 "Pending"
         );
 
-        FacilityProblemManager.addProblem(newProblem);
+        DataStore.addFacilityProblem(newProblem);
 
         UI.info(
                 root,
@@ -443,9 +491,30 @@ public class InstructorIssueFacilityProblemPage implements Page {
         panel.add(input);
         panel.add(Box.createVerticalStrut(15));
     }
+    
+    private void archiveReport(FacilityProblem p) {
+
+        int confirm = JOptionPane.showConfirmDialog(
+                root,
+                "Are you sure you want to archive this facility report?\n"
+                        + "Problem ID: " + p.getProblemId(),
+                "Confirm Archive",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+
+        if (confirm != JOptionPane.YES_OPTION) {
+            return;
+        }
+
+        DataStore.archiveFacilityProblem(p.getProblemId());
+
+        UI.info(root, "Facility report archived successfully.");
+
+        refresh();
+    }
 
     private void editReport(FacilityProblem p) {
-
         JPanel panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBackground(Color.WHITE);
@@ -539,7 +608,7 @@ public class InstructorIssueFacilityProblemPage implements Page {
         p.setLocation(reportType);
         p.setDescription(description);
 
-        FacilityProblemManager.updateProblem(p);
+        DataStore.updateFacilityProblem(p);
         UI.info(root, "Facility problem updated successfully.");
         refresh();
     }
@@ -547,7 +616,7 @@ public class InstructorIssueFacilityProblemPage implements Page {
     private String generateProblemId() {
         List<String> existingIds = new ArrayList<>();
 
-        for (FacilityProblem p : FacilityProblemManager.getProblemList()) {
+        for (FacilityProblem p : DataStore.facilityProblems) {
             existingIds.add(p.getProblemId());
         }
 

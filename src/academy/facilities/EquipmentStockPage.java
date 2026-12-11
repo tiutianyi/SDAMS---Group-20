@@ -1,9 +1,8 @@
 package academy.facilities;
 
-import java.awt.BorderLayout;
+import academy.data.DataStore;
 import java.util.List;
 
-import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -15,12 +14,13 @@ import javax.swing.table.DefaultTableModel;
 import academy.common.Page;
 import academy.common.Theme;
 import academy.common.UI;
+import academy.model.Equipment;
 
 public class EquipmentStockPage implements Page {
 
     private JPanel root;
 
-    private JTextField searchField;
+    private JTextField searchField = UI.textField(20);
 
     private final JLabel totalStock;
     private final JLabel lowStock;
@@ -42,25 +42,18 @@ public class EquipmentStockPage implements Page {
         lowStock = UI.statCard(
                 cards, "Low Stock Items", Theme.ABSENT);
 
-        // Search section
-        searchField = new JTextField(20);
-
-        JButton searchButton = UI.button("Search");
-
-        JButton resetButton =
-                UI.button("Reset", UI.Kind.SECONDARY);
-
-        JPanel searchPanel = new JPanel();
-
-        searchPanel.add(new JLabel("Search by ID or Name:"));
-        searchPanel.add(searchField);
-        searchPanel.add(searchButton);
-        searchPanel.add(resetButton);
+        // Live search
+        UI.onChange(searchField, this::refresh);
 
         // Stock table
         table = UI.table(model);
 
         JScrollPane scroll = UI.scroll(table);
+
+        // Search toolbar
+        JPanel searchPanel = UI.toolbar(
+            UI.field("Search by ID or Name", searchField)
+        );
 
         // Main layout
         JPanel content = UI.stack(
@@ -74,14 +67,6 @@ public class EquipmentStockPage implements Page {
                 "View, search and filter academy equipment stock information.",
                 content
         );
-
-        // Button actions
-        searchButton.addActionListener(e -> searchStock());
-
-        resetButton.addActionListener(e -> {
-            searchField.setText("");
-            refresh();
-        });
     }
 
     @Override
@@ -92,25 +77,36 @@ public class EquipmentStockPage implements Page {
     @Override
     public void refresh() {
 
+        String query = searchField.getText().trim().toLowerCase();
+
         model.setRowCount(0);
 
-        List<Equipment> equipmentList =
-                EquipmentManager.getEquipmentList();
+        List<Equipment> equipmentList = DataStore.equipment;
 
         int total = 0;
         int lowStockCount = 0;
 
         for (Equipment e : equipmentList) {
 
+            // Calculate overall stock, regardless of search.
             total += e.getQuantity();
 
             if (e.getQuantity() <= 5) {
                 lowStockCount++;
             }
 
-            addTableRow(e);
+            // Search by equipment ID or equipment name.
+            String text = (
+                    e.getEquipmentId() + " " +
+                    e.getEquipmentName()
+            ).toLowerCase();
+
+            if (text.contains(query)) {
+                addTableRow(e);
+            }
         }
 
+        // Update summary cards.
         totalStock.setText(String.valueOf(total));
         lowStock.setText(String.valueOf(lowStockCount));
     }
@@ -128,23 +124,4 @@ public class EquipmentStockPage implements Page {
         });
     }
 
-    // Search equipment by ID or name.
-    private void searchStock() {
-
-        String keyword = searchField.getText().trim();
-
-        model.setRowCount(0);
-
-        if (keyword.isEmpty()) {
-            refresh();
-            return;
-        }
-
-        List<Equipment> results =
-                EquipmentManager.searchEquipment(keyword);
-
-        for (Equipment e : results) {
-            addTableRow(e);
-        }
-    }
 }

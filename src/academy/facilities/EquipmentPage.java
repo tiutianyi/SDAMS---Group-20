@@ -18,12 +18,14 @@ import javax.swing.table.DefaultTableModel;
 import academy.common.Page;
 import academy.common.Theme;
 import academy.common.UI;
+import academy.data.DataStore;
+import academy.model.Equipment;
 
 public class EquipmentPage implements Page {
 
     private JPanel root;
 
-    private JTextField searchField;
+    private JTextField searchField = UI.textField(20);
 
     private final DefaultTableModel model =
             UI.model("Equipment ID", "Equipment Name", "Category",
@@ -33,58 +35,58 @@ public class EquipmentPage implements Page {
 
     public EquipmentPage() {
 
-        // Search field
-        searchField = new JTextField(20);
-
-        JButton searchButton = UI.button("Search");
-        JButton resetButton = UI.button("Reset", UI.Kind.SECONDARY);
-
-        JPanel searchPanel = new JPanel();
-        searchPanel.add(new JLabel("Search Equipment:"));
-        searchPanel.add(searchField);
-        searchPanel.add(searchButton);
-        searchPanel.add(resetButton);
+        // Live search
+        UI.onChange(searchField, this::refresh);
 
         // Equipment table
         table = UI.table(model);
 
-        JScrollPane scroll = UI.scroll(table);
-
         // Action buttons
-        JButton addButton = UI.button("Add Equipment");
-        JButton updateButton = UI.button("Update Equipment");
-        JButton deleteButton = UI.button("Delete Equipment");
-
-        JPanel buttonPanel = new JPanel();
-        buttonPanel.add(addButton);
-        buttonPanel.add(updateButton);
-        buttonPanel.add(deleteButton);
-
-        JPanel content = new JPanel(new BorderLayout(10, 10));
-        content.setBackground(Theme.WHITE);
-        content.add(searchPanel, BorderLayout.NORTH);
-        content.add(scroll, BorderLayout.CENTER);
-        content.add(buttonPanel, BorderLayout.SOUTH);
-
-        root = UI.page(
-                "Equipment Inventory",
-                "Add, view, search, update and delete academy equipment.",
-                content
-        );
+        JButton view = UI.button("View", UI.Kind.SECONDARY);
+        JButton add = UI.button("+ Add Equipment");
+        JButton edit = UI.button("Update", UI.Kind.SECONDARY);
+        JButton delete = UI.button("Delete", UI.Kind.DANGER);
 
         // Button actions
-        addButton.addActionListener(e -> addEquipment());
+        view.addActionListener(e -> viewSelected());
+        add.addActionListener(e -> addEquipment());
+        edit.addActionListener(e -> updateEquipment());
+        delete.addActionListener(e -> deleteEquipment());
 
-        updateButton.addActionListener(e -> updateEquipment());
+        // Top toolbar
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
 
-        deleteButton.addActionListener(e -> deleteEquipment());
+        top.add(
+            UI.toolbar(
+                UI.field("Search", searchField),
+                UI.field(" ", view)
+            ),
+            BorderLayout.WEST
+        );
 
-        searchButton.addActionListener(e -> searchEquipment());
+        top.add(
+            UI.toolbar(
+                UI.field(" ", add),
+                UI.field(" ", edit),
+                UI.field(" ", delete)
+            ),
+            BorderLayout.EAST
+        );
 
-        resetButton.addActionListener(e -> {
-            searchField.setText("");
-            refresh();
-        });
+        // Main content
+        JPanel content = new JPanel(new BorderLayout(0, 12));
+        content.setOpaque(false);
+
+        content.add(top, BorderLayout.NORTH);
+        content.add(UI.scroll(table), BorderLayout.CENTER);
+
+        root = UI.page(
+            "Equipment Inventory",
+            "Add, view, search, update and delete academy equipment.",
+            content
+        );
+
     }
 
     @Override
@@ -95,13 +97,19 @@ public class EquipmentPage implements Page {
     @Override
     public void refresh() {
 
+        String query = searchField.getText().trim().toLowerCase();
+
         model.setRowCount(0);
 
-        List<Equipment> equipmentList =
-                EquipmentManager.getEquipmentList();
+        List<Equipment> equipmentList = DataStore.equipment;
 
         for (Equipment equipment : equipmentList) {
+
+            String text = (equipment.getEquipmentId() + " "
+                + equipment.getEquipmentName()).toLowerCase();
+        if (text.contains(query)) {
             addTableRow(equipment);
+            }
         }
     }
 
@@ -116,26 +124,6 @@ public class EquipmentPage implements Page {
                 e.getCondition(),
                 e.getLocation()
         });
-    }
-
-    // Search equipment by ID or name.
-    private void searchEquipment() {
-
-        String keyword = searchField.getText().trim();
-
-        model.setRowCount(0);
-
-        if (keyword.isEmpty()) {
-            refresh();
-            return;
-        }
-
-        List<Equipment> results =
-                EquipmentManager.searchEquipment(keyword);
-
-        for (Equipment e : results) {
-            addTableRow(e);
-        }
     }
 
     // Add new equipment.
@@ -213,13 +201,13 @@ public class EquipmentPage implements Page {
                 return;
             }
 
-            String id = generateEquipmentId();
+            String id = DataStore.nextEquipmentId();
 
             Equipment equipment = new Equipment(
                     id, name, category, quantity, condition, location
             );
 
-            EquipmentManager.addEquipment(equipment);
+            DataStore.addEquipment(equipment);
 
             UI.info(root, "Equipment added successfully.");
 
@@ -228,24 +216,6 @@ public class EquipmentPage implements Page {
         } catch (NumberFormatException e) {
             UI.error(root, "Please enter a valid whole number for quantity.");
         }
-    }
-
-    // Generate equipment IDs such as EQ001, EQ002.
-    private String generateEquipmentId() {
-
-        int highest = 0;
-
-        for (Equipment e : EquipmentManager.getEquipmentList()) {
-
-            try {
-                String number = e.getEquipmentId().substring(2);
-                highest = Math.max(highest, Integer.parseInt(number));
-
-            } catch (Exception ignored) {
-            }
-        }
-
-        return String.format("EQ%03d", highest + 1);
     }
 
     // Update selected equipment.
@@ -262,7 +232,7 @@ public class EquipmentPage implements Page {
 
         Equipment selected = null;
 
-        for (Equipment e : EquipmentManager.getEquipmentList()) {
+        for (Equipment e : DataStore.equipment) {
             if (e.getEquipmentId().equals(equipmentId)) {
                 selected = e;
                 break;
@@ -345,7 +315,7 @@ public class EquipmentPage implements Page {
                     location
             );
 
-            EquipmentManager.updateEquipment(updated);
+            DataStore.updateEquipment(updated);
 
             UI.info(root, "Equipment updated successfully.");
 
@@ -378,11 +348,43 @@ public class EquipmentPage implements Page {
 
         if (confirm == JOptionPane.YES_OPTION) {
 
-            EquipmentManager.deleteEquipment(equipmentId);
+            DataStore.deleteEquipment(equipmentId);
 
             UI.info(root, "Equipment deleted successfully.");
 
             refresh();
         }
+    }
+
+    private void viewSelected() {
+        int row = table.getSelectedRow();
+
+        if (row == -1) {
+            UI.error(root, "Please select an equipment record to view.");
+            return;
+        }
+
+        String equipmentId = model.getValueAt(row, 0).toString();
+
+        for (Equipment equipment : DataStore.equipment) {
+            if (equipment.getEquipmentId().equals(equipmentId)) {
+
+                JOptionPane.showMessageDialog(
+                    root,
+                    "Equipment ID: " + equipment.getEquipmentId()
+                    + "\nEquipment Name: " + equipment.getEquipmentName()
+                    + "\nCategory: " + equipment.getCategory()
+                    + "\nQuantity: " + equipment.getQuantity()
+                    + "\nCondition: " + equipment.getCondition()
+                    + "\nLocation: " + equipment.getLocation(),
+                    "Equipment Details",
+                    JOptionPane.INFORMATION_MESSAGE
+                );
+
+                return;
+            }
+        }
+
+        UI.error(root, "Equipment record not found.");
     }
 }

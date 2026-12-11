@@ -1,20 +1,21 @@
 
 package academy;
 
-import java.awt.*;
-
-import javax.swing.*;
-import javax.swing.border.EmptyBorder;
-
+import academy.admin.AdministratorFrame;
 import academy.attendance.AttendanceOfficerFrame;
-import academy.facilities.FacilitiesOfficerFrame;
 import academy.common.Theme;
 import academy.common.UI;
 import academy.data.DataStore;
-import academy.instructor.InstructorLoginFrame;
+import academy.facilities.FacilitiesOfficerFrame;
 import academy.instructor.CancelledSessionStore;
+import academy.instructor.InstructorLoginFrame;
+import academy.manager.ManagerFrame;
 import academy.model.Student;
 import academy.student.StudentFrame;
+
+import java.awt.*;
+import javax.swing.*;
+import javax.swing.border.EmptyBorder;
 
 /**
  * Start here. Shows the role selection window.
@@ -76,16 +77,21 @@ public class Main {
 
         g.insets = new Insets(6, 0, 6, 0);
 
+        // Role buttons
+        JButton manager = UI.button("Manager");
+        JButton administrator = UI.button("Administrator");
         JButton student = UI.button("Student");
+        JButton instructor = UI.button("Instructor");
         JButton officer = UI.button("Attendance Officer");
         JButton facilities = UI.button("Facilities Officer");
-        JButton instructor = UI.button("Instructor");
 
         for (JButton b : new JButton[] {
+                manager,
+                administrator,
                 student,
+                instructor,
                 officer,
-                facilities,
-                instructor
+                facilities
         }) {
             b.setFont(Theme.bold(14));
             b.setPreferredSize(new Dimension(280, 46));
@@ -144,6 +150,22 @@ public class Main {
             CancelledSessionStore.load();
 
             new InstructorLoginFrame().setVisible(true);
+        });
+
+        // Administrator
+        administrator.addActionListener(e -> {
+
+            f.dispose();
+
+            new AdministratorFrame().setVisible(true);
+        });
+
+        // Manager
+        manager.addActionListener(e -> {
+
+            f.dispose();
+
+            new ManagerFrame().setVisible(true);
         });
 
         f.setContentPane(root);

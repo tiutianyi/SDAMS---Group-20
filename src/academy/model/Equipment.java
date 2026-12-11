@@ -1,4 +1,4 @@
-package academy.facilities;
+package academy.model;
 
 public class Equipment {
 

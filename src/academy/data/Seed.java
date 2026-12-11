@@ -31,6 +31,8 @@ final class Seed {
         instructors.add(new Instructor("I001", "Sensei Lim Wei", "Karate"));
         instructors.add(new Instructor("I002", "Coach Farid", "Muay Thai, Krav Maga"));
         instructors.add(new Instructor("I003", "Master Kang", "Taekwondo"));
+        staff.add(new StaffMember("F001", "F", "Facilities Officer", "", "", "Facilities Officer"));
+        staff.add(new StaffMember("O001", "O", "Attendance Officer", "", "", "Attendance Officer"));
 
         /* ---------- classes (with enrolled students) ---------- */
         classes.add(new ClassInfo("C001", "Karate Beginner", "Karate", "I001",
@@ -93,6 +95,29 @@ final class Seed {
         ratings.add(new Rating("R0002", "S003", "I002", "C004", 4, "Practical and confidence building.", today.minusDays(9)));
         ratings.add(new Rating("R0003", "S002", "I001", "C001", 4, "Good pace for beginners.", today.minusDays(7)));
         ratings.add(new Rating("R0004", "S006", "I003", "C003", 5, "Great kicking drills!", today.minusDays(10)));
+    }
+
+    static void createAdministrators() {
+        administrators.add(new Administrator("ADM001", "Jordan Lee", "jordan.lee"));
+        administrators.add(new Administrator("ADM002", "Taylor Chen", "taylor.chen"));
+        administrators.add(new Administrator("ADM003", "Casey Wong", "casey.wong"));
+        administrators.add(new Administrator("ADM004", "Morgan Tan", "morgan.tan"));
+    }
+
+    static void createRevenue() {
+        addRevenue(2024, new int[] { 20, 22, 24, 23, 26, 28, 27, 30, 29, 32, 34, 38 },
+                new double[] { 3000, 3300, 3600, 3450, 3900, 4200, 4050, 4500, 4350, 4800, 5100, 5700 });
+        addRevenue(2025, new int[] { 28, 31, 34, 33, 37, 39, 38, 42, 41, 46, 49, 54 },
+                new double[] { 4200, 4650, 5100, 4950, 5550, 5850, 5700, 6300, 6150, 6900, 7350, 8100 });
+        addRevenue(2026, new int[] { 32, 36, 41, 39, 45, 50, 48, 55, 53, 61, 65, 72 },
+                new double[] { 4800, 5400, 6120, 5880, 6840, 7560, 7200, 8280, 8040, 9360, 9900, 10800 });
+    }
+
+    private static void addRevenue(int year, int[] registrations, double[] revenue) {
+        for (int month = 1; month <= 12; month++) {
+            monthlyRevenue.add(new DataStore.RevenueRecord(YearMonth.of(year, month),
+                    registrations[month - 1], revenue[month - 1]));
+        }
     }
 
     private static List<DayOfWeek> days(DayOfWeek... d) { return Arrays.asList(d); }

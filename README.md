@@ -15,24 +15,43 @@ Needs Java 11 or newer.
 
 ## Folders (one package per role)
 
-```
+```text
 src/academy/
 ├── Main.java            role selection window (start here)
+├── admin/               Role 2 - Administrator
 ├── common/              shared design: colours, buttons, tables, window layout
 ├── model/               Student, ClassInfo, AttendanceRecord, Booking, Payment, Rating ...
 ├── data/                DataStore (load/save .txt files) and sample data
+├── manager/             Role 1 - Manager
+├── facilities/          Role 5 - Facilities Officer
 ├── attendance/          Role 6 - Attendance Officer
-└── student/             Role 3 - Student
+├── student/             Role 3 - Student
+└── instructor/          Role 4 - Instructor
 ```
 
-### Role 6 - Attendance Officer (`academy.attendance`)
+### Role 1 - Manager (`academy.manager`)
 | Page | Functions |
 |---|---|
-| Overview | Summary cards, class list, recent attendance |
-| Manage Students | **Add student** (auto ID, enrol in classes), View, Search |
-| Manage Attendance | Add, View, Search, Update - Present / Absent / Late |
-| Attendance Records | View, Search, Filter by Student / Class / Instructor / Discipline / Date |
-| Attendance Report | View, Search, Total Classes Attended / Absent / Late, Filter by Student / Class, Print |
+| Overview | Summary cards and administrator list |
+| Manage Administrators | Add, view, search, update and delete |
+| Staff Report | View, search, filter by role and name |
+| Revenue Report | Monthly and yearly revenue, registrations and trend chart |
+
+### Role 2 - Administrator (`academy.admin`)
+| Page | Functions |
+|---|---|
+| Overview | Dashboard totals for staff, students, classes and revenue; recent payments |
+| Manage Staff | Add, view, search, update and delete instructors, facilities officers and attendance officers |
+| Manage Students | Add, view, search, update and delete students |
+| Payment Records | View and search payment records, filter by student, and see the filtered total |
+
+Deleting a student also removes their linked bookings, attendance, payments, ratings and class enrolments.
+An instructor with linked classes or ratings cannot be deleted until those records are reassigned or removed.
+
+### Object-oriented design
+- `AdministratorFrame` inherits the shared window layout from `AppFrame`.
+- Role screens implement the `Page` interface; `AppFrame` uses the common interface to display and refresh different page objects.
+- Student, instructor, staff and payment data are represented by model classes with private fields and public accessors.
 
 ### Role 3 - Student (`academy.student`)
 | Page | Functions |
@@ -42,13 +61,13 @@ src/academy/
 | Manage Payment | Add, Search, View (receipt) |
 | Instructor Rating | Add, View |
 
-### Role 4 - Instructor (academy.instructor)
+### Role 4 - Instructor (`academy.instructor`)
 | Page | Functions |
 |---|---|
 | Overview | Summary cards, my classes, total students, upcoming sessions, average rating |
 | Manage Class Schedule | View recurring class schedules in Calendar / List view, Search classes, Filter by style and status, Add, View, Edit and Delete classes, manage individual session cancellations |
 | Issue Facility Problem | Report facility problems, View and Search submitted reports, Edit report details |
-| View instructor rating | View, Search |
+| View Instructor Rating | View, Search |
 
 ### Role 5 - Facilities Officer ('academy.facilities')
 | Page | Functions |
@@ -57,6 +76,15 @@ src/academy/
 | Equipment Inventory | Add, view, search, update, delete |
 | Facility Problems | View, search, update |
 | Equipment Stock Report | View, search |
+
+### Role 6 - Attendance Officer (`academy.attendance`)
+| Page | Functions |
+|---|---|
+| Overview | Summary cards, class list, recent attendance |
+| Manage Students | **Add student** (auto ID, enrol in classes), View, Search |
+| Manage Attendance | Add, View, Search, Update - Present / Absent / Late |
+| Attendance Records | View, Search, Filter by Student / Class / Instructor / Discipline / Date |
+| Attendance Report | View, Search, Total Classes Attended / Absent / Late, Filter by Student / Class, Print |
 
 ## Adding another role
 Create a new package (e.g. `academy.instructor`), make a class that `extends AppFrame`,

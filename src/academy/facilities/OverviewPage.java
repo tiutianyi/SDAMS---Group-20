@@ -12,6 +12,8 @@ import javax.swing.table.DefaultTableModel;
 import academy.common.Page;
 import academy.common.Theme;
 import academy.common.UI;
+import academy.data.DataStore;
+import academy.model.Equipment;
 
 public class OverviewPage implements Page {
 
@@ -71,14 +73,17 @@ public class OverviewPage implements Page {
     @Override
     public void refresh() {
 
-        // These values will be connected to the equipment and problem data later.
-        totalEquipment.setText(String.valueOf(EquipmentManager.getEquipmentList().size()));
+        // Display total equipment items.
+        totalEquipment.setText(
+                String.valueOf(DataStore.equipment.size())
+        );
 
         int quantity = 0;
 
         equipmentModel.setRowCount(0);
 
-        for (Equipment e : EquipmentManager.getEquipmentList()) {
+        // Display equipment records.
+        for (Equipment e : DataStore.equipment) {
 
             quantity += e.getQuantity();
 
@@ -91,13 +96,18 @@ public class OverviewPage implements Page {
             });
         }
 
+        // Display total equipment quantity.
         totalQuantity.setText(String.valueOf(quantity));
 
-        totalProblems.setText(String.valueOf(FacilityProblemManager.getProblemList().size()));
+        // Display total facility problems.
+        totalProblems.setText(
+                String.valueOf(DataStore.facilityProblems.size())
+        );
 
-        long pending = FacilityProblemManager.getProblemList().stream()
-                .filter(p -> p.getStatus().equalsIgnoreCase("Pending"))
-                .count();
+        // Count pending facility problems.
+        long pending = DataStore.facilityProblems.stream()
+            .filter(p -> p.getStatus().equalsIgnoreCase("Pending"))
+            .count();
 
         pendingProblems.setText(String.valueOf(pending));
     }
