@@ -1,5 +1,7 @@
 package academy.facilities;
 
+import academy.data.DataStore;
+
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
 import java.util.List;
@@ -9,20 +11,19 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
 
 import academy.common.Page;
-import academy.common.Theme;
 import academy.common.UI;
+import academy.model.FacilityProblem;
 
 public class FacilityProblemsPage implements Page {
 
     private JPanel root;
 
-    private JTextField searchField;
+    private JTextField searchField = UI.textField(20);
 
     private final DefaultTableModel model =
             UI.model("Problem ID", "Description", "Location",
@@ -32,56 +33,52 @@ public class FacilityProblemsPage implements Page {
 
     public FacilityProblemsPage() {
 
-        // Search section
-        searchField = new JTextField(20);
-
-        javax.swing.JButton searchButton = UI.button("Search");
-        javax.swing.JButton resetButton =
-                UI.button("Reset", UI.Kind.SECONDARY);
-
-        JPanel searchPanel = new JPanel();
-
-        searchPanel.add(new JLabel("Search Problem:"));
-        searchPanel.add(searchField);
-        searchPanel.add(searchButton);
-        searchPanel.add(resetButton);
+         // Live search
+        UI.onChange(searchField, this::refresh);
 
         // Problems table
         table = UI.table(model);
 
-        JScrollPane scroll = UI.scroll(table);
-
-        // Update button
-        javax.swing.JButton updateButton =
-                UI.button("Update Problem Status");
-
-        JPanel buttonPanel = new JPanel();
-        buttonPanel.add(updateButton);
-
-        // Main content
-        JPanel content = new JPanel(new BorderLayout(10, 10));
-        content.setBackground(Theme.WHITE);
-
-        content.add(searchPanel, BorderLayout.NORTH);
-        content.add(scroll, BorderLayout.CENTER);
-        content.add(buttonPanel, BorderLayout.SOUTH);
-
-        root = UI.page(
-                "Facility Problem Management",
-                "View, search and update facility problems reported by instructors.",
-                content
-        );
+        // Action buttons
+        javax.swing.JButton view = UI.button("View", UI.Kind.SECONDARY);
+        javax.swing.JButton update = UI.button("Update", UI.Kind.SECONDARY);
 
         // Button actions
-        searchButton.addActionListener(e -> searchProblems());
+        view.addActionListener(e -> viewProblem());
+        update.addActionListener(e -> updateProblem());
 
-        resetButton.addActionListener(e -> {
-            searchField.setText("");
-            refresh();
-        });
+        // Top toolbar
+        JPanel top = new JPanel(new BorderLayout());
+        top.setOpaque(false);
 
-        updateButton.addActionListener(e -> updateProblem());
-    }
+        top.add(
+            UI.toolbar(
+                UI.field("Search", searchField),
+                UI.field(" ", view)
+            ),
+            BorderLayout.WEST
+        );
+
+        top.add(
+            UI.toolbar(
+                UI.field(" ", update)
+            ),
+            BorderLayout.EAST
+        );
+
+        // Main content
+        JPanel content = new JPanel(new BorderLayout(0, 12));
+        content.setOpaque(false);
+
+        content.add(top, BorderLayout.NORTH);
+        content.add(UI.scroll(table), BorderLayout.CENTER);
+
+        root = UI.page(
+            "Facility Problem Management",
+            "View, search and update facility problems reported by instructors.",
+            content
+            );
+        }
 
     @Override
     public JComponent getComponent() {
@@ -91,13 +88,24 @@ public class FacilityProblemsPage implements Page {
     @Override
     public void refresh() {
 
+        String query = searchField.getText().trim().toLowerCase();
+
         model.setRowCount(0);
 
-        List<FacilityProblem> problems =
-                FacilityProblemManager.getProblemList();
+        List<FacilityProblem> problems = DataStore.facilityProblems;
 
         for (FacilityProblem p : problems) {
-            addTableRow(p);
+
+            String text = (
+                p.getProblemId() + " " +
+                p.getDescription() + " " +
+                p.getLocation() + " " +
+                p.getReportedBy()
+            ).toLowerCase();
+
+            if (text.contains(query)) {
+                addTableRow(p);
+            }
         }
     }
 
@@ -114,26 +122,6 @@ public class FacilityProblemsPage implements Page {
         });
     }
 
-    // Search by problem ID, description or location.
-    private void searchProblems() {
-
-        String keyword = searchField.getText().trim();
-
-        model.setRowCount(0);
-
-        if (keyword.isEmpty()) {
-            refresh();
-            return;
-        }
-
-        List<FacilityProblem> results =
-                FacilityProblemManager.searchProblems(keyword);
-
-        for (FacilityProblem p : results) {
-            addTableRow(p);
-        }
-    }
-
     // Update the selected problem's status.
     private void updateProblem() {
 
@@ -148,8 +136,7 @@ public class FacilityProblemsPage implements Page {
 
         FacilityProblem selected = null;
 
-        for (FacilityProblem p :
-                FacilityProblemManager.getProblemList()) {
+        for (FacilityProblem p : DataStore.facilityProblems) {
 
             if (p.getProblemId().equals(problemId)) {
                 selected = p;
@@ -195,13 +182,50 @@ public class FacilityProblemsPage implements Page {
 
             String newStatus = (String) statusBox.getSelectedItem();
 
-            FacilityProblemManager.updateProblemStatus(
-                    problemId, newStatus
+            DataStore.updateFacilityProblemStatus(
+                problemId, newStatus
             );
 
             UI.info(root, "Facility problem updated successfully.");
 
             refresh();
         }
+    }
+    private void viewProblem() {
+
+        int selectedRow = table.getSelectedRow();
+
+        if (selectedRow < 0) {
+            UI.error(root, "Please select a facility problem to view.");
+            return;
+        }
+
+        String problemId = model.getValueAt(selectedRow, 0).toString();
+
+        for (FacilityProblem p : DataStore.facilityProblems) {
+
+            if (p.getProblemId().equals(problemId)) {
+
+                JPanel details = UI.details(
+"Problem ID:", p.getProblemId(),
+                    "Description:", p.getDescription(),
+                    "Location:", p.getLocation(),
+                    "Reported By:", p.getReportedBy(),
+                    "Date Reported:", p.getDateReported(),
+                    "Status:", p.getStatus()
+                );
+
+                JOptionPane.showMessageDialog(
+                    root,
+                    details,
+                    "Facility Problem Details",
+                    JOptionPane.INFORMATION_MESSAGE
+                );
+
+                return;
+            }
+        }
+
+        UI.error(root, "Facility problem not found.");
     }
 }

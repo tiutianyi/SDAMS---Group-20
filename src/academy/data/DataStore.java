@@ -32,6 +32,8 @@ public final class DataStore {
     public static final List<Rating> ratings = new ArrayList<>();
     public static final List<Administrator> administrators = new ArrayList<>();
     public static final List<RevenueRecord> monthlyRevenue = new ArrayList<>();
+    public static final List<Equipment> equipment = new ArrayList<>();
+    public static final List<FacilityProblem> facilityProblems = new ArrayList<>();
 
     /* ===================================================== */
     /*  Load / save                                          */
@@ -39,6 +41,27 @@ public final class DataStore {
 
     public static void load() {
         clearAll();
+        for (String[] f : read("equipment.txt")) {
+            if (f.length == 6) {
+                try {
+                    equipment.add(new Equipment(
+                        f[0], f[1], f[2],
+                        Integer.parseInt(f[3]),
+                        f[4], f[5]
+                    ));
+                } catch (NumberFormatException e) {
+                    System.err.println("Invalid equipment quantity: " + f[0]);
+                }
+            }
+        }
+        for (String[] f : read("facility_problems.txt")) {
+            if (f.length == 6) {
+                facilityProblems.add(new FacilityProblem(
+                    f[0], f[1], f[2],
+                    f[3], f[4], f[5]
+                ));
+            }
+        }
         if (!Files.exists(DATA_DIR.resolve("students.txt"))) {
             Seed.create();
             Seed.createAdministrators();
@@ -74,13 +97,13 @@ public final class DataStore {
     }
 
     private static void clearAll() {
-        students.clear(); instructors.clear(); staff.clear(); classes.clear(); attendance.clear();
+        students.clear(); instructors.clear(); staff.clear(); classes.clear(); attendance.clear(); equipment.clear(); facilityProblems.clear();
         bookings.clear(); payments.clear(); ratings.clear(); administrators.clear(); monthlyRevenue.clear();
     }
 
     public static void saveAll() {
         saveStudents(); saveInstructors(); saveStaff(); saveClasses(); saveAttendance();
-        saveBookings(); savePayments(); saveRatings(); saveAdministrators(); saveMonthlyRevenue();
+        saveBookings(); savePayments(); saveRatings(); saveAdministrators(); saveMonthlyRevenue(); saveEquipment(); saveFacilityProblems();
     }
 
     public static void saveStudents() {
@@ -163,6 +186,32 @@ public final class DataStore {
                 .collect(Collectors.toList()));
     }
 
+    public static void saveEquipment() {
+        write("equipment.txt", equipment.stream()
+                .map(e -> line(
+                    e.getEquipmentId(),
+                    e.getEquipmentName(),
+                    e.getCategory(),
+                    String.valueOf(e.getQuantity()),
+                    e.getCondition(),
+                    e.getLocation()
+                ))
+                .collect(Collectors.toList()));
+    }
+
+    public static void saveFacilityProblems() {
+        write("facility_problems.txt", facilityProblems.stream()
+                .map(p -> line(
+                    p.getProblemId(),
+                    p.getDescription(),
+                    p.getLocation(),
+                    p.getReportedBy(),
+                    p.getDateReported(),
+                    p.getStatus()
+                ))
+                .collect(Collectors.toList()));
+    }
+
     public static String nextAdministratorId() {
         return nextId(administrators.stream().map(Administrator::getId).collect(Collectors.toList()), "ADM", 3);
     }
@@ -220,6 +269,93 @@ public final class DataStore {
         } catch (IOException e) {
             System.err.println("Could not save " + file + ": " + e.getMessage());
         }
+    }
+
+    /* ===================================================== */
+    /*  Equipment Management                                 */
+    /* ===================================================== */
+
+    public static String nextEquipmentId() {
+        return nextId(
+            equipment.stream()
+                    .map(Equipment::getEquipmentId)
+                    .collect(Collectors.toList()),
+        "EQ", 3
+            );
+    }
+
+    public static void addEquipment(Equipment newEquipment) {
+        equipment.add(newEquipment);
+        saveEquipment();
+    }
+
+    public static void updateEquipment(Equipment updatedEquipment) {
+        for (int i = 0; i < equipment.size(); i++) {
+            if (equipment.get(i).getEquipmentId()
+                    .equals(updatedEquipment.getEquipmentId())) {
+
+                equipment.set(i, updatedEquipment);
+                saveEquipment();
+                return;
+            }
+        }
+
+        throw new IllegalArgumentException(
+                "Equipment not found: " + updatedEquipment.getEquipmentId()
+        );
+    }
+
+    public static void deleteEquipment(String equipmentId) {
+        boolean removed = equipment.removeIf(
+                e -> e.getEquipmentId().equals(equipmentId)
+        );
+
+        if (!removed) {
+            throw new IllegalArgumentException(
+                    "Equipment not found: " + equipmentId
+            );
+        }
+
+        saveEquipment();
+    }
+
+    /* ===================================================== */
+    /*  Facility Problem Management                          */
+    /* ===================================================== */
+
+    public static void addFacilityProblem(FacilityProblem problem) {
+        facilityProblems.add(problem);
+        saveFacilityProblems();
+    }
+
+    public static void updateFacilityProblem(FacilityProblem updatedProblem) {
+        for (int i = 0; i < facilityProblems.size(); i++) {
+            if (facilityProblems.get(i).getProblemId()
+                    .equals(updatedProblem.getProblemId())) {
+
+                facilityProblems.set(i, updatedProblem);
+                saveFacilityProblems();
+                return;
+            }
+        }
+
+        throw new IllegalArgumentException(
+                "Facility problem not found: " + updatedProblem.getProblemId()
+        );
+    }
+
+        public static void updateFacilityProblemStatus(String problemId, String status) {
+            for (FacilityProblem problem : facilityProblems) {
+                if (problem.getProblemId().equals(problemId)) {
+                    problem.setStatus(status);
+                    saveFacilityProblems();
+                    return;
+                }
+            }
+
+            throw new IllegalArgumentException(
+                    "Facility problem not found: " + problemId
+        );
     }
 
     /* ===================================================== */
