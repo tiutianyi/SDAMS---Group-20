@@ -42,7 +42,15 @@ src/academy/
 | Manage Payment | Add, Search, View (receipt) |
 | Instructor Rating | Add, View |
 
-### Role 5 - Facilities Officer ('academy.failities')
+### Role 4 - Instructor (academy.instructor)
+| Page | Functions |
+|---|---|
+| Overview | Summary cards, my classes, total students, upcoming sessions, average rating |
+| Manage Class Schedule | View recurring class schedules in Calendar / List view, Search classes, Filter by style and status, Add, View, Edit and Delete classes, manage individual session cancellations |
+| Issue Facility Problem | Report facility problems, View and Search submitted reports, Edit report details |
+| View instructor rating | View, Search |
+
+### Role 5 - Facilities Officer ('academy.facilities')
 | Page | Functions |
 |---|---|
 | Overview | Equipment Items, totals, facility problems, recent equipment |
