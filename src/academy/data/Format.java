@@ -17,7 +17,9 @@ public final class Format {
     public static String date(LocalDate d) { return d == null ? "-" : d.format(DATE); }
     public static String time(LocalTime t) { return t == null ? "-" : t.format(TIME).toUpperCase(); }
     public static String month(YearMonth m) { return m == null ? "-" : m.format(MONTH); }
-    public static String rm(double amount) { return String.format("RM %.2f", amount); }
+    public static String rm(double amount) {
+        return amount < 0 ? String.format("- RM %.2f", -amount) : String.format("RM %.2f", amount);
+    }
 
     /** e.g. 4 -> four filled stars and one empty star */
     public static String stars(int n) {

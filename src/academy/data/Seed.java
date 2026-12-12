@@ -36,16 +36,16 @@ final class Seed {
 
         /* ---------- classes (with enrolled students) ---------- */
         classes.add(new ClassInfo("C001", "Karate Beginner", "Karate", "I001",
-                days(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), LocalTime.of(18, 0), 90, 12, 120, "Dojo A",
+                days(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY), LocalTime.of(18, 0), 90, 12, 30, "Dojo A",
                 Arrays.asList("S001", "S002", "S003", "S004")));
         classes.add(new ClassInfo("C002", "Muay Thai Fundamentals", "Muay Thai", "I002",
-                days(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), LocalTime.of(19, 0), 90, 10, 150, "Ring Room",
+                days(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY), LocalTime.of(19, 0), 90, 10, 35, "Ring Room",
                 Arrays.asList("S003", "S004", "S005", "S006")));
         classes.add(new ClassInfo("C003", "Taekwondo Intermediate", "Taekwondo", "I003",
-                days(DayOfWeek.SATURDAY), LocalTime.of(10, 0), 120, 15, 130, "Dojo B",
+                days(DayOfWeek.SATURDAY), LocalTime.of(10, 0), 120, 15, 40, "Dojo B",
                 Arrays.asList("S001", "S002", "S005", "S006")));
         classes.add(new ClassInfo("C004", "Krav Maga Self Defence", "Krav Maga", "I002",
-                days(DayOfWeek.SUNDAY), LocalTime.of(9, 0), 90, 8, 100, "Studio 1",
+                days(DayOfWeek.SUNDAY), LocalTime.of(9, 0), 90, 8, 25, "Studio 1",
                 Arrays.asList("S001", "S003", "S005")));
 
         /* ---------- attendance for the last 3 weeks ---------- */
@@ -64,30 +64,31 @@ final class Seed {
             for (String sid : s.getClassInfo().getStudentIds()) {
                 if ((sid.hashCode() + s.getDate().getDayOfMonth()) % 3 == 0) continue; // not everyone books
                 bookings.add(new Booking(String.format("B%04d", b++), sid, s.getClassInfo().getId(), s.getDate(),
-                        "Booked", s.getDate().minusDays(5)));
+                        "Booked", earlier(s.getDate().minusDays(5), today)));   // booked (and paid) before the class, never in the future
             }
         }
-        // one cancelled booking for the first student
+        /* ---------- payments: students pay before booking, so every booking has a payment ---------- */
+        int p = 1;
         for (Booking bk : bookings) {
-            if (bk.getStudentId().equals("S001") && bk.getSessionDate().isAfter(today)) {
-                bk.setStatus("Cancelled");
-                break;
-            }
+            ClassInfo c = DataStore.classInfo(bk.getClassId());
+            String id = String.format("P%04d", p++);
+            YearMonth m = YearMonth.from(bk.getSessionDate());
+            payments.add(new Payment(id, bk.getStudentId(), c.getId(), m, c.getSessionFee(),
+                    Payment.METHODS[p % Payment.METHODS.length], bk.getBookedOn(), paymentReference(m, id),
+                    bk.getId(), Payment.PAID));
         }
 
-        /* ---------- payments ---------- */
-        YearMonth thisMonth = YearMonth.now(), lastMonth = thisMonth.minusMonths(1);
-        int p = 1;
-        String[][] paid = {
-                { "S001", "C001", "L" }, { "S001", "C001", "T" }, { "S001", "C003", "T" },
-                { "S002", "C001", "T" }, { "S003", "C002", "T" }, { "S004", "C002", "L" },
-                { "S005", "C003", "T" }, { "S006", "C002", "T" } };
-        for (String[] row : paid) {
-            YearMonth m = row[2].equals("L") ? lastMonth : thisMonth;
-            ClassInfo c = DataStore.classInfo(row[1]);
-            String id = String.format("P%04d", p++);
-            payments.add(new Payment(id, row[0], row[1], m, c.getMonthlyFee(), Payment.METHODS[p % Payment.METHODS.length],
-                    m.atDay(2), paymentReference(m, id)));
+        /* one paid upcoming booking of the first student was cancelled and refunded */
+        for (Payment pay : payments) {
+            Booking bk = bookings.stream().filter(x -> x.getId().equals(pay.getBookingId())).findFirst().orElse(null);
+            if (bk != null && bk.getStudentId().equals("S001") && bk.getSessionDate().isAfter(today)) {
+                bk.setStatus("Cancelled");
+                pay.setStatus(Payment.REFUNDED);
+                String rid = String.format("P%04d", p++);
+                payments.add(new Payment(rid, pay.getStudentId(), pay.getClassId(), pay.getMonth(), -pay.getAmount(),
+                        Payment.REFUND, today.minusDays(1), paymentReference(pay.getMonth(), rid), bk.getId(), Payment.REFUND));
+                break;
+            }
         }
 
         /* ---------- ratings ---------- */
@@ -119,6 +120,8 @@ final class Seed {
                     registrations[month - 1], revenue[month - 1]));
         }
     }
+
+    private static LocalDate earlier(LocalDate a, LocalDate b) { return a.isBefore(b) ? a : b; }
 
     private static List<DayOfWeek> days(DayOfWeek... d) { return Arrays.asList(d); }
 }

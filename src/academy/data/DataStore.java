@@ -90,7 +90,7 @@ public final class DataStore {
             bookings.add(new Booking(f[0], f[1], f[2], LocalDate.parse(f[3]), f[4], LocalDate.parse(f[5])));
         for (String[] f : read("payments.txt"))
             payments.add(new Payment(f[0], f[1], f[2], YearMonth.parse(f[3]), Double.parseDouble(f[4]),
-                    f[5], LocalDate.parse(f[6]), f[7]));
+                    f[5], LocalDate.parse(f[6]), f[7], f.length > 8 ? f[8] : "", f.length > 9 ? f[9] : Payment.PAID));
         for (String[] f : read("ratings.txt"))
             ratings.add(new Rating(f[0], f[1], f[2], f[3], Integer.parseInt(f[4]), f[5], LocalDate.parse(f[6])));
         loadManagerData();
@@ -128,7 +128,7 @@ public final class DataStore {
                 c.getInstructorId(),
                 c.getDays().stream().map(DayOfWeek::name).collect(Collectors.joining(",")),
                 c.getTime().toString(), String.valueOf(c.getDurationMinutes()), String.valueOf(c.getCapacity()),
-                String.valueOf(c.getMonthlyFee()), c.getVenue(), String.join(",", c.getStudentIds())))
+                String.valueOf(c.getSessionFee()), c.getVenue(), String.join(",", c.getStudentIds())))
                 .collect(Collectors.toList()));
     }
 
@@ -145,7 +145,7 @@ public final class DataStore {
     public static void savePayments() {
         write("payments.txt", payments.stream().map(p -> line(p.getId(), p.getStudentId(), p.getClassId(),
                 p.getMonth().toString(), String.valueOf(p.getAmount()), p.getMethod(), p.getDate().toString(),
-                p.getReference())).collect(Collectors.toList()));
+                p.getReference(), p.getBookingId(), p.getStatus())).collect(Collectors.toList()));
     }
 
     public static void saveRatings() {
