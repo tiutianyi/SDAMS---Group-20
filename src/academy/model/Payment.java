@@ -10,6 +10,7 @@ import java.time.YearMonth;
  *  - "Paid"     : the session is paid
  *  - "Refunded" : the session was paid, then the booking was cancelled and refunded
  *  - "Refund"   : the refund record itself (negative amount), so revenue totals stay correct
+ *  - "No Refund": the student cancelled the booking; bookings are non-refundable
  *
  * "month" is the month of the class session (used by the revenue reports).
  */
@@ -19,6 +20,8 @@ public class Payment {
     public static final String PAID = "Paid";
     public static final String REFUNDED = "Refunded";
     public static final String REFUND = "Refund";
+    /** The student cancelled the booking: bookings are non-refundable, so the payment is kept. */
+    public static final String NO_REFUND = "No Refund";
 
     private String id;
     private String studentId;
@@ -63,6 +66,9 @@ public class Payment {
     public String getBookingId() { return bookingId; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    /** Used when the booking is changed to another class / month. */
+    public void setClassId(String classId) { this.classId = classId; }
+    public void setMonth(YearMonth month) { this.month = month; }
     public String getReceiptFile() { return receiptFile; }
     public void setReceiptFile(String receiptFile) { this.receiptFile = receiptFile == null ? "" : receiptFile; }
     public boolean hasReceipt() { return !receiptFile.isEmpty(); }

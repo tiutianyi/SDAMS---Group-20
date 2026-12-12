@@ -27,6 +27,8 @@ public class Booking {
     public String getStatus() { return status; }
     public LocalDate getBookedOn() { return bookedOn; }
     public void setSessionDate(LocalDate d) { this.sessionDate = d; }
+    /** Used when a student changes the booking to another class. */
+    public void setClassId(String classId) { this.classId = classId; }
     public void setStatus(String status) { this.status = status; }
 
     /** What the student sees: a past "Booked" class becomes "Completed". */
