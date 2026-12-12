@@ -129,4 +129,17 @@ final class Seed {
     private static LocalDate earlier(LocalDate a, LocalDate b) { return a.isBefore(b) ? a : b; }
 
     private static List<DayOfWeek> days(DayOfWeek... d) { return Arrays.asList(d); }
+
+    /** Sample facility problem reports (report type is kept in the "location" field, as the instructor page does). */
+    static void createFacilityProblems() {
+        LocalDate t = LocalDate.now();
+        facilityProblems.add(new FacilityProblem("FP001", "Two training mats in Dojo A are torn at the corners.",
+                "Equipment", "I001", t.minusDays(12).toString(), "Resolved"));
+        facilityProblems.add(new FacilityProblem("FP002", "Air conditioner in the Ring Room is leaking water.",
+                "Air Conditioning", "I002", t.minusDays(6).toString(), "In Progress"));
+        facilityProblems.add(new FacilityProblem("FP003", "Two ceiling lights in Dojo B are flickering.",
+                "Lighting", "I003", t.minusDays(3).toString(), "Pending"));
+        facilityProblems.add(new FacilityProblem("FP004", "Changing room floor is slippery and needs cleaning.",
+                "Cleanliness", "I001", t.minusDays(1).toString(), "Pending"));
+    }
 }

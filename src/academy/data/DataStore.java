@@ -72,6 +72,11 @@ public final class DataStore {
             }
         }
 
+        if (!Files.exists(DATA_DIR.resolve("facility_problems.txt"))) {
+            Seed.createFacilityProblems();      // sample reports so the Facilities Officer pages are not empty
+            saveFacilityProblems();
+        }
+
         if (!Files.exists(DATA_DIR.resolve("students.txt"))) {
             Seed.create();
             Seed.createAdministrators();
