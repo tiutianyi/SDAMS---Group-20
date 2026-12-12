@@ -18,6 +18,8 @@ import academy.data.Format;
 import academy.model.AttendanceRecord;
 import academy.model.ClassInfo;
 import academy.model.Student;
+import academy.login.AuthService;
+import academy.login.Role;
 
 /** Manage Students: add a new student, enrol them in classes, view and search students. */
 public class ManageStudentsPage implements Page {
@@ -31,7 +33,9 @@ public class ManageStudentsPage implements Page {
     public ManageStudentsPage() {
         JButton add = UI.button("+ Add Student");
         JButton view = UI.button("View", UI.Kind.SECONDARY);
+        JButton update = UI.button("Update", UI.Kind.SECONDARY);
         add.addActionListener(e -> openAddDialog());
+        update.addActionListener(e -> openUpdateDialog());
         view.addActionListener(e -> viewSelected());
         UI.onChange(search, this::refresh);
 
@@ -43,7 +47,7 @@ public class ManageStudentsPage implements Page {
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(UI.toolbar(UI.field("Search", search), UI.field(" ", view)), BorderLayout.WEST);
-        JPanel right = UI.toolbar(UI.field(" ", add));
+        JPanel right = UI.toolbar(UI.field(" ", update), UI.field(" ", add));
         top.add(right, BorderLayout.EAST);
 
         JPanel body = new JPanel(new BorderLayout(0, 10));
@@ -55,7 +59,7 @@ public class ManageStudentsPage implements Page {
         body.add(north, BorderLayout.NORTH);
         body.add(UI.scroll(table), BorderLayout.CENTER);
 
-        root = UI.page("Manage Students", "Add new students, enrol them in classes, and view or search the student list.", body);
+        root = UI.page("Manage Students", "Add new students, enrol them in classes, update their details, and view or search the student list.", body);
     }
 
     @Override public JComponent getComponent() { return root; }
@@ -123,7 +127,8 @@ public class ManageStudentsPage implements Page {
         g.gridx = 1; form.add(UI.field("Email", email), g);
         g.gridy = 2; g.gridx = 0; g.gridwidth = 2;
         form.add(UI.field("Enrol in Classes", classBox), g);
-        JLabel note = UI.subtitle("* required. The name is saved in capital letters.");
+        JLabel note = UI.subtitle("<html>* required. The name is saved in capital letters.<br>"
+                + "Students are also enrolled automatically when they book and pay for a class.</html>");
         g.gridy = 3; form.add(note, g);
 
         JButton cancel = UI.button("Cancel", UI.Kind.SECONDARY);
@@ -149,7 +154,66 @@ public class ManageStudentsPage implements Page {
             DataStore.saveClasses();
             d.dispose();
             refresh();
-            UI.info(root, "Student " + n + " (" + newId + ") added successfully.");
+            UI.info(root, "Student " + n + " (" + newId + ") added successfully.\n\n"
+                    + "Login username:  " + newId + "\n"
+                    + "First password:  " + AuthService.initialPasswordOf(Role.STUDENT) + "\n\n"
+                    + "The student will be asked to set a new password the first time they log in.");
+        });
+        d.setVisible(true);
+    }
+
+    /* ---------------- Update ---------------- */
+
+    private void openUpdateDialog() {
+        int row = table.getSelectedRow();
+        if (row < 0) { UI.error(root, "Please select a student first."); return; }
+        Student s = DataStore.student((String) model.getValueAt(row, 0));
+
+        JTextField idField = UI.textField(20);
+        idField.setText(s.getId());
+        idField.setEditable(false);
+        idField.setBackground(Theme.ROW_HOVER);
+        JTextField name = UI.textField(20);
+        JTextField phone = UI.textField(20);
+        JTextField email = UI.textField(20);
+        name.setText(s.getName());
+        phone.setText(s.getPhone());
+        email.setText(s.getEmail());
+
+        JPanel form = new JPanel(new GridBagLayout());
+        GridBagConstraints g = new GridBagConstraints();
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.insets = new Insets(5, 0, 5, 12);
+        g.weightx = 1;
+        g.gridy = 0; g.gridx = 0; form.add(UI.field("Student ID", idField), g);
+        g.gridx = 1; form.add(UI.field("Full Name *", name), g);
+        g.gridy = 1; g.gridx = 0; form.add(UI.field("Phone Number", phone), g);
+        g.gridx = 1; form.add(UI.field("Email", email), g);
+        g.gridy = 2; g.gridx = 0; g.gridwidth = 2;
+        form.add(UI.subtitle("* required. The name is saved in capital letters."), g);
+
+        JButton cancel = UI.button("Cancel", UI.Kind.SECONDARY);
+        JButton save = UI.button("Save Changes");
+        JDialog d = UI.dialog(root, "Update Student", form, cancel, save);
+        cancel.addActionListener(e -> d.dispose());
+        save.addActionListener(e -> {
+            String n = name.getText().trim().replaceAll("\\s+", " ").toUpperCase();
+            String ph = phone.getText().trim();
+            String em = email.getText().trim();
+            if (n.isEmpty()) { UI.error(d, "Please enter the student's name."); return; }
+            if (!n.matches("[A-Z' .@/-]+")) { UI.error(d, "Name should only contain letters."); return; }
+            if (!ph.isEmpty() && !ph.matches("[0-9+\\- ]{7,15}")) { UI.error(d, "Phone number is not valid (e.g. 012-3456789)."); return; }
+            if (!em.isEmpty() && !em.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) { UI.error(d, "Email is not valid."); return; }
+            if (n.equals(s.getName()) && ph.equals(s.getPhone()) && em.equals(s.getEmail())) { d.dispose(); return; }
+
+            s.setName(n);
+            s.setPhone(ph);
+            s.setEmail(em);
+            DataStore.saveStudents();
+            AuthService.renamed(s.getId(), n);   // their own password keeps working
+            d.dispose();
+            refresh();
+            UI.info(root, "Student " + n + " (" + s.getId() + ") updated successfully.");
         });
         d.setVisible(true);
     }

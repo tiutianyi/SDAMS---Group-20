@@ -43,7 +43,11 @@ public class ManageAttendancePage implements Page {
         JButton add = UI.button("+ Add Attendance");
         JButton view = UI.button("View", UI.Kind.SECONDARY);
         JButton update = UI.button("Update", UI.Kind.OUTLINE);
-        add.addActionListener(e -> openTakeDialog(DataStore.classes.get(0).getId(), LocalDate.now()));
+        add.addActionListener(e -> {
+            AttendanceSessions.Slot slot = AttendanceSessions.suggested();   // a class that runs today / still needs attendance
+            if (slot == null) { UI.error(root, "There are no classes yet."); return; }
+            openTakeDialog(slot.classInfo.getId(), slot.date);
+        });
         view.addActionListener(e -> { SessionRow r = selected(); if (r != null) viewSession(r); });
         update.addActionListener(e -> { SessionRow r = selected(); if (r != null) openTakeDialog(r.classId, r.date); });
         UI.onChange(search, this::refresh);
@@ -154,7 +158,8 @@ public class ManageAttendancePage implements Page {
             @Override public boolean isCellEditable(int r, int c) { return c >= 2; }
         };
         JTable t = UI.table(m);
-        JComboBox<String> statusEditor = new JComboBox<>(AttendanceRecord.STATUSES);
+        JComboBox<String> statusEditor = UI.combo();
+        for (String st : AttendanceRecord.STATUSES) statusEditor.addItem(st);
         statusEditor.setFont(Theme.font(13));
         t.getColumnModel().getColumn(2).setCellEditor(new DefaultCellEditor(statusEditor));
         t.getColumnModel().getColumn(2).setCellRenderer(new UI.BadgeRenderer());
@@ -194,8 +199,10 @@ public class ManageAttendancePage implements Page {
             ClassInfo c = (ClassInfo) classCombo.getSelectedItem();
             LocalDate day = UI.getDate(dateSpin);
             List<AttendanceRecord> existing = recordsFor(c.getId(), day);
+            List<String> expected = AttendanceSessions.expectedStudents(c, day);
+            boolean oldSession = AttendanceSessions.usesEnrolment(day);
             m.setRowCount(0);
-            for (String sid : c.getStudentIds()) {
+            for (String sid : expected) {
                 AttendanceRecord rec = existing.stream().filter(a -> a.getStudentId().equals(sid)).findFirst().orElse(null);
                 m.addRow(new Object[] { sid, DataStore.student(sid).getName(),
                         rec == null ? "" : rec.getStatus(), rec == null ? "" : rec.getRemarks() });
@@ -204,10 +211,12 @@ public class ManageAttendancePage implements Page {
                 String reason = academy.instructor.CancelledSessionStore.getReason(c.getId(), day);
                 note.setText("This session was CANCELLED by the instructor" + (reason == null || reason.isEmpty() ? "." : ": " + reason));
             }
-            else if (c.getStudentIds().isEmpty()) note.setText("No students are enrolled in this class yet. Add them in Manage Students.");
+            else if (expected.isEmpty()) note.setText(oldSession
+                    ? "No students are enrolled in this class yet. Add them in Manage Students."
+                    : "No students booked this class on " + Format.date(day) + ", so there is no attendance to take.");
             else if (!existing.isEmpty()) note.setText("Attendance already exists for this class and date. Saving will UPDATE it.");
-            else if (!c.getDays().contains(day.getDayOfWeek())) note.setText("Note: " + c.getName() + " is normally held on " + c.getSchedule() + ".");
-            else note.setText("Choose a status for each student, then save.");
+            else if (!AttendanceSessions.isScheduled(c, day)) note.setText("Note: " + c.getName() + " is normally held on " + c.getSchedule() + ".");
+            else note.setText(expected.size() + (oldSession ? " enrolled" : " booked") + " student(s). Choose a status for each student, then save.");
         };
         classCombo.addActionListener(e -> load.run());
         dateSpin.addChangeListener(e -> load.run());
@@ -218,11 +227,15 @@ public class ManageAttendancePage implements Page {
             if (t.isEditing()) t.getCellEditor().stopCellEditing();
             ClassInfo c = (ClassInfo) classCombo.getSelectedItem();
             LocalDate day = UI.getDate(dateSpin);
-            if (m.getRowCount() == 0) { UI.error(d, "There are no students in this class."); return; }
+            if (m.getRowCount() == 0) { UI.error(d, "There are no students to mark for this class on this date."); return; }
             if (day.isAfter(LocalDate.now())) { UI.error(d, "You cannot take attendance for a future date."); return; }
             if (academy.instructor.CancelledSessionStore.isCancelled(c.getId(), day)) {
                 UI.error(d, "This session was cancelled by the instructor, so there is no attendance to take."); return;
             }
+            if (!AttendanceSessions.isScheduled(c, day) && recordsFor(c.getId(), day).isEmpty()
+                    && !UI.confirm(d, c.getName() + " is normally held on " + c.getSchedule() + ", not on "
+                            + day.getDayOfWeek().toString().charAt(0) + day.getDayOfWeek().toString().substring(1).toLowerCase()
+                            + ".\n\nSave attendance for " + Format.date(day) + " anyway?")) return;
             int missing = 0;
             for (int i = 0; i < m.getRowCount(); i++) if (String.valueOf(m.getValueAt(i, 2)).isEmpty()) missing++;
             if (missing > 0) { UI.error(d, "Please choose a status for every student (" + missing + " left)."); return; }

@@ -21,12 +21,13 @@ import academy.model.*;
 public class AttendanceRecordsPage implements Page {
 
     private static final String ALL_STUDENTS = "All Students", ALL_CLASSES = "All Classes",
-            ALL_INSTRUCTORS = "All Instructors", ALL_DISCIPLINES = "All Disciplines", ALL_DATES = "All Dates";
+            ALL_INSTRUCTORS = "All Instructors", ALL_DISCIPLINES = "All Disciplines", ALL_DATES = "All Dates",
+            ALL_STATUSES = "All Statuses";
 
     private JPanel root;
     private final JTextField search = UI.textField(18);
     private final JComboBox<Object> fStudent = UI.combo(), fClass = UI.combo(), fInstructor = UI.combo(),
-            fDiscipline = UI.combo(), fDate = UI.combo();
+            fDiscipline = UI.combo(), fDate = UI.combo(), fStatus = UI.combo();
     private final DefaultTableModel model = UI.model("Record ID", "Date", "Student", "Class", "Discipline", "Instructor", "Status");
     private final JTable table = UI.table(model);
     private final JLabel countLabel = UI.subtitle("");
@@ -34,8 +35,10 @@ public class AttendanceRecordsPage implements Page {
     private boolean loading;
 
     public AttendanceRecordsPage() {
-        for (JComboBox<Object> c : List.of(fStudent, fClass, fInstructor, fDiscipline, fDate)) {
-            c.setPreferredSize(new Dimension(150, 34));
+        fStatus.addItem(ALL_STATUSES);
+        for (String st : AttendanceRecord.STATUSES) fStatus.addItem(st);
+        for (JComboBox<Object> c : List.of(fStudent, fClass, fInstructor, fDiscipline, fDate, fStatus)) {
+            c.setPreferredSize(new Dimension(c == fStatus ? 130 : 150, 34));
             UI.onSelect(c, () -> { if (!loading) applyFilters(); });
         }
         UI.onChange(search, this::applyFilters);
@@ -45,7 +48,7 @@ public class AttendanceRecordsPage implements Page {
         clear.addActionListener(e -> {
             loading = true;
             search.setText("");
-            for (JComboBox<Object> c : List.of(fStudent, fClass, fInstructor, fDiscipline, fDate)) c.setSelectedIndex(0);
+            for (JComboBox<Object> c : List.of(fStudent, fClass, fInstructor, fDiscipline, fDate, fStatus)) c.setSelectedIndex(0);
             loading = false;
             applyFilters();
         });
@@ -55,16 +58,23 @@ public class AttendanceRecordsPage implements Page {
         });
         table.getColumnModel().getColumn(6).setCellRenderer(new UI.BadgeRenderer());
 
-        JPanel filters = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 6));
+        JPanel row1 = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 4));
+        row1.setOpaque(false);
+        row1.add(UI.field("Search", search));
+        row1.add(UI.field("Student", fStudent));
+        row1.add(UI.field("Class", fClass));
+        row1.add(UI.field("Instructor", fInstructor));
+        JPanel row2 = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 4));
+        row2.setOpaque(false);
+        row2.add(UI.field("Discipline", fDiscipline));
+        row2.add(UI.field("Date", fDate));
+        row2.add(UI.field("Status", fStatus));
+        row2.add(UI.field(" ", clear));
+        row2.add(UI.field(" ", view));
+        JPanel filters = new JPanel(new GridLayout(2, 1, 0, 0));
         filters.setOpaque(false);
-        filters.add(UI.field("Search", search));
-        filters.add(UI.field("Student", fStudent));
-        filters.add(UI.field("Class", fClass));
-        filters.add(UI.field("Instructor", fInstructor));
-        filters.add(UI.field("Discipline", fDiscipline));
-        filters.add(UI.field("Date", fDate));
-        filters.add(UI.field(" ", clear));
-        filters.add(UI.field(" ", view));
+        filters.add(row1);
+        filters.add(row2);
 
         JPanel north = new JPanel(new BorderLayout(0, 6));
         north.setOpaque(false);
@@ -76,7 +86,7 @@ public class AttendanceRecordsPage implements Page {
         body.add(north, BorderLayout.NORTH);
         body.add(UI.scroll(table), BorderLayout.CENTER);
 
-        root = UI.page("Attendance Records", "View, search and filter every attendance record.", body);
+        root = UI.page("Attendance Records", "View, search and filter every attendance record by student, class, instructor, discipline, date or status.", body);
     }
 
     @Override public JComponent getComponent() { return root; }
@@ -114,7 +124,7 @@ public class AttendanceRecordsPage implements Page {
     private void applyFilters() {
         String q = search.getText().trim().toLowerCase();
         Object st = fStudent.getSelectedItem(), cl = fClass.getSelectedItem(), in = fInstructor.getSelectedItem(),
-                di = fDiscipline.getSelectedItem(), dt = fDate.getSelectedItem();
+                di = fDiscipline.getSelectedItem(), dt = fDate.getSelectedItem(), ss = fStatus.getSelectedItem();
 
         List<AttendanceRecord> rows = DataStore.attendance.stream().filter(a -> {
             ClassInfo c = DataStore.classInfo(a.getClassId());
@@ -124,6 +134,7 @@ public class AttendanceRecordsPage implements Page {
             if (in instanceof Instructor && !((Instructor) in).getId().equals(c.getInstructorId())) return false;
             if (di != null && !ALL_DISCIPLINES.equals(di) && !c.getDiscipline().equals(di)) return false;
             if (dt != null && !ALL_DATES.equals(dt) && !Format.date(a.getDate()).equals(dt)) return false;
+            if (ss != null && !ALL_STATUSES.equals(ss) && !a.getStatus().equals(ss)) return false;
             String text = (a.getId() + " " + s.getId() + " " + s.getName() + " " + c.getName() + " "
                     + a.getStatus() + " " + a.getRemarks()).toLowerCase();
             return q.isEmpty() || text.contains(q);

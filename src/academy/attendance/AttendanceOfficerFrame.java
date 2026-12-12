@@ -28,15 +28,24 @@ public class AttendanceOfficerFrame extends AppFrame {
         addPage(REPORT, "Attendance Report", new AttendanceReportPage());
     }
 
-    /** Used by the Overview "Take Attendance" button. */
-    void takeAttendance(String classId) {
+    /** Used by the Overview "Take Attendance" buttons. */
+    void takeAttendance(String classId, java.time.LocalDate date) {
         showPage(MANAGE);
-        managePage.openTakeDialog(classId, java.time.LocalDate.now());
+        managePage.openTakeDialog(classId, date);
+        showPage(OVERVIEW);   // back to the overview so its lists update after saving
     }
 
     @Override
     protected void onProfile() {
-        UI.info(this, "Role: Attendance Officer\nModule: Attendance Management\n\n"
-                + "Profile settings are handled by the shared user module.");
+        long pending = AttendanceSessions.pending().size();
+        UI.info(this, "Role: Attendance Officer\n\n"
+                + "What you can do:\n"
+                + "  \u2022 Manage Students - add, update, view and search students\n"
+                + "  \u2022 Manage Attendance - take and update attendance for each class session\n"
+                + "     (only students who booked that session are listed)\n"
+                + "  \u2022 Attendance Records - search and filter every record\n"
+                + "  \u2022 Attendance Report - totals per student, low attendance warning, print and export\n\n"
+                + "Today: " + AttendanceSessions.today().size() + " class(es) scheduled\n"
+                + "Sessions still missing attendance: " + pending);
     }
 }
