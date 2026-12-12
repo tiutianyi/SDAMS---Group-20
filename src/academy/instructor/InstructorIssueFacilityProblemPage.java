@@ -151,7 +151,7 @@ public class InstructorIssueFacilityProblemPage implements Page {
                 p.getProblemId(),
                 p.getDescription(),
                 p.getLocation(),
-                p.getDateReported(),
+                displayDate(p.getDateReported()),
                 p.getStatus()
         });
     }
@@ -204,7 +204,7 @@ public class InstructorIssueFacilityProblemPage implements Page {
         addDetailRow(panel, gbc, 0, "Problem ID", p.getProblemId());
         addDetailRow(panel, gbc, 1, "Reported By", instructorName);
         addDetailRow(panel, gbc, 2, "Report Type", p.getLocation());
-        addDetailRow(panel, gbc, 3, "Date Reported", p.getDateReported());
+        addDetailRow(panel, gbc, 3, "Date Reported", displayDate(p.getDateReported()));
 
         if (p.isDeleted()) {
             addDetailRow(
@@ -699,5 +699,14 @@ public class InstructorIssueFacilityProblemPage implements Page {
                        .replace("\n", " ")
                        .replace("\r", " ")
                        .trim();
+    }
+
+    /** Shows a stored date (2026-12-01) the same way as the rest of the system (01 Dec 2026). */
+    private static String displayDate(String stored) {
+        try {
+            return academy.data.Format.date(LocalDate.parse(stored));
+        } catch (Exception e) {
+            return stored;
+        }
     }
 }
