@@ -30,6 +30,7 @@ public class Payment {
     private String reference;
     private String bookingId;
     private String status;
+    private String receiptFile = "";   // picture of the payment receipt, saved in data/receipts
 
     public Payment(String id, String studentId, String classId, YearMonth month, double amount,
                    String method, LocalDate date, String reference, String bookingId, String status) {
@@ -62,6 +63,9 @@ public class Payment {
     public String getBookingId() { return bookingId; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getReceiptFile() { return receiptFile; }
+    public void setReceiptFile(String receiptFile) { this.receiptFile = receiptFile == null ? "" : receiptFile; }
+    public boolean hasReceipt() { return !receiptFile.isEmpty(); }
 
     public boolean isRefundRecord() { return REFUND.equals(status); }
 }
