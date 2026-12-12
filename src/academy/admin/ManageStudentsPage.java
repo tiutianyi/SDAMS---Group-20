@@ -19,6 +19,8 @@ import academy.common.Page;
 import academy.common.UI;
 import academy.data.DataStore;
 import academy.data.Format;
+import academy.login.AuthService;
+import academy.login.Role;
 import academy.model.Student;
 
 /** Administrator CRUD for student profiles. */
@@ -35,7 +37,9 @@ public class ManageStudentsPage implements Page {
         JButton add = UI.button("+ Add Student");
         JButton edit = UI.button("Update", UI.Kind.SECONDARY);
         JButton delete = UI.button("Delete", UI.Kind.DANGER);
+        JButton reset = UI.button("Reset Password", UI.Kind.SECONDARY);
         view.addActionListener(e -> viewSelected());
+        reset.addActionListener(e -> resetPassword());
         add.addActionListener(e -> openForm(null));
         edit.addActionListener(e -> {
             Student selected = selectedStudent();
@@ -46,12 +50,13 @@ public class ManageStudentsPage implements Page {
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(UI.toolbar(UI.field("Search", search), UI.field(" ", view)), BorderLayout.WEST);
-        top.add(UI.toolbar(UI.field(" ", add), UI.field(" ", edit), UI.field(" ", delete)), BorderLayout.EAST);
+        top.add(UI.toolbar(UI.field(" ", add), UI.field(" ", edit), UI.field(" ", reset), UI.field(" ", delete)),
+                BorderLayout.EAST);
         JPanel content = new JPanel(new BorderLayout(0, 12));
         content.setOpaque(false);
         content.add(top, BorderLayout.NORTH);
         content.add(UI.scroll(table), BorderLayout.CENTER);
-        root = UI.page("Manage Students", "Add, view, search, update and delete student profiles.", content);
+        root = UI.page("Manage Students", "Add, view, search, update and delete student profiles, and reset forgotten passwords.", content);
     }
 
     @Override public JComponent getComponent() { return root; }
@@ -130,37 +135,65 @@ public class ManageStudentsPage implements Page {
             return;
         }
 
+        String newId = null;
         if (editing) {
             existing.setName(fullName);
             existing.setPhone(phoneValue);
             existing.setEmail(emailValue);
+            AuthService.renamed(existing.getId(), fullName);   // their own password keeps working
         } else {
-            String id = DataStore.nextStudentId();
-            DataStore.students.add(new Student(id, fullName, phoneValue, emailValue));
+            newId = DataStore.nextStudentId();
+            DataStore.students.add(new Student(newId, fullName, phoneValue, emailValue));
         }
         DataStore.saveStudents();
         refresh();
+        if (editing) {
+            UI.info(root, fullName + " (" + existing.getId() + ") has been updated.");
+        } else {
+            UI.info(root, "Student " + fullName + " has been added.\n\n"
+                    + "Login username:  " + newId + "\n"
+                    + "First password:  " + AuthService.initialPasswordOf(Role.STUDENT) + "\n\n"
+                    + "The student will be asked to set a new password the first time they log in.");
+        }
     }
 
     private void deleteSelected() {
         Student student = selectedStudent();
         if (student == null) return;
-        if (!UI.confirm(root, "Delete " + student.getName() + " (" + student.getId()
-                + ") and all linked class, attendance, booking, payment and rating records?")) return;
+        if (!UI.confirm(root, "Delete " + student.getName() + " (" + student.getId() + ")?\n\n"
+                + "Their login, class enrolments, bookings, attendance and ratings will be removed.\n"
+                + "Their payment records are KEPT so the revenue figures stay correct.")) return;
 
         String id = student.getId();
+        DeletedStudents.remember(student);             // so kept payments still show who paid
         DataStore.students.remove(student);
         DataStore.classes.forEach(c -> c.unenrol(id));
         DataStore.bookings.removeIf(b -> b.getStudentId().equals(id));
         DataStore.attendance.removeIf(a -> a.getStudentId().equals(id));
-        DataStore.payments.removeIf(p -> p.getStudentId().equals(id));
         DataStore.ratings.removeIf(r -> r.getStudentId().equals(id));
         DataStore.saveStudents();
         DataStore.saveClasses();
         DataStore.saveBookings();
         DataStore.saveAttendance();
-        DataStore.savePayments();
         DataStore.saveRatings();
+        AuthService.forget(id);                        // password and profile picture are removed
         refresh();
+        UI.info(root, student.getName() + " (" + id + ") has been deleted. Their payment records were kept.");
+    }
+
+    private void resetPassword() {
+        Student student = selectedStudent();
+        if (student == null) return;
+        if (!UI.confirm(root, "Reset the password of " + student.getName() + " (" + student.getId() + ")?\n\n"
+                + "Use this when the student forgot their password.")) return;
+        String password = AuthService.resetPassword(student.getId());
+        if (password == null) {
+            UI.error(root, "This student's login account could not be found.");
+            return;
+        }
+        UI.info(root, "Password reset for " + student.getName() + ".\n\n"
+                + "Login username:  " + student.getId() + "\n"
+                + "Password:  " + password + "\n\n"
+                + "They will be asked to set a new password when they log in.");
     }
 }

@@ -20,6 +20,8 @@ import academy.common.Page;
 import academy.common.UI;
 import academy.data.DataStore;
 import academy.data.Format;
+import academy.login.AuthService;
+import academy.login.Role;
 import academy.model.Instructor;
 import academy.model.StaffMember;
 
@@ -46,7 +48,9 @@ public class ManageStaffPage implements Page {
         JButton add = UI.button("+ Add Staff");
         JButton edit = UI.button("Update", UI.Kind.SECONDARY);
         JButton delete = UI.button("Delete", UI.Kind.DANGER);
+        JButton reset = UI.button("Reset Password", UI.Kind.SECONDARY);
         view.addActionListener(e -> viewSelected());
+        reset.addActionListener(e -> resetPassword());
         add.addActionListener(e -> openForm(null));
         edit.addActionListener(e -> {
             StaffRow selected = selectedRow();
@@ -58,14 +62,15 @@ public class ManageStaffPage implements Page {
         top.setOpaque(false);
         top.add(UI.toolbar(UI.field("Search", search), UI.field("Role", roleFilter), UI.field(" ", view)),
                 BorderLayout.WEST);
-        top.add(UI.toolbar(UI.field(" ", add), UI.field(" ", edit), UI.field(" ", delete)), BorderLayout.EAST);
+        top.add(UI.toolbar(UI.field(" ", add), UI.field(" ", edit), UI.field(" ", reset), UI.field(" ", delete)),
+                BorderLayout.EAST);
 
         JPanel content = new JPanel(new BorderLayout(0, 12));
         content.setOpaque(false);
         content.add(top, BorderLayout.NORTH);
         content.add(UI.scroll(table), BorderLayout.CENTER);
         root = UI.page("Manage Staff",
-                "Add, view, search, update and delete instructors and facilities or attendance officers.", content);
+                "Add, view, search, update and delete instructors and officers, and reset forgotten passwords.", content);
     }
 
     @Override public JComponent getComponent() { return root; }
@@ -111,7 +116,7 @@ public class ManageStaffPage implements Page {
     private void viewSelected() {
         StaffRow row = selectedRow();
         if (row == null) return;
-        String detailLabel = row.roleCode.equals("I") ? "Speciality" : "Department / Detail";
+        String detailLabel = detailLabelFor(row.roleCode);
         JOptionPane.showMessageDialog(root, UI.details(
                 "Staff ID", row.id, "Name", row.name, "Role", roleName(row.roleCode),
                 "Phone", Format.orDash(row.phone), "Email", Format.orDash(row.email),
@@ -120,7 +125,9 @@ public class ManageStaffPage implements Page {
 
     private void openForm(StaffRow existing) {
         boolean editing = existing != null;
-        JComboBox<String> role = new JComboBox<>(ROLES);
+        JComboBox<String> role = UI.combo();
+        for (String r : ROLES) role.addItem(r);
+        JLabel detailLabel = new JLabel();
         JTextField name = UI.textField(22);
         JTextField phone = UI.textField(22);
         JTextField email = UI.textField(22);
@@ -132,9 +139,11 @@ public class ManageStaffPage implements Page {
             phone.setText(existing.phone);
             email.setText(existing.email);
             detail.setText(existing.detail);
-        } else {
-            detail.setText("N/A");
         }
+        Runnable updateDetailLabel = () -> detailLabel.setText(detailLabelFor(
+                role.getSelectedItem().toString().substring(0, 1)));
+        updateDetailLabel.run();
+        role.addActionListener(e -> updateDetailLabel.run());
 
         JPanel fields = new JPanel(new GridLayout(0, 2, 8, 8));
         fields.add(new JLabel("Role"));
@@ -145,7 +154,7 @@ public class ManageStaffPage implements Page {
         fields.add(phone);
         fields.add(new JLabel("Email"));
         fields.add(email);
-        fields.add(new JLabel("Speciality / Detail"));
+        fields.add(detailLabel);
         fields.add(detail);
         int answer = JOptionPane.showConfirmDialog(root, fields, editing ? "Update Staff" : "Add Staff",
                 JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
@@ -168,11 +177,16 @@ public class ManageStaffPage implements Page {
             return;
         }
 
+        String newId = null;
+        String newRole = null;
         if (editing) {
             existing.update(fullName, phoneValue, emailValue, detailValue);
+            AuthService.renamed(existing.id, fullName);   // their own password keeps working
         } else {
             String roleCode = role.getSelectedItem().toString().substring(0, 1);
             String id = DataStore.nextId(existingIds(roleCode), roleCode, 3);
+            newId = id;
+            newRole = roleCode;
             if (roleCode.equals("I")) {
                 DataStore.instructors.add(new Instructor(id, fullName, detailValue, phoneValue, emailValue));
                 DataStore.saveInstructors();
@@ -183,6 +197,42 @@ public class ManageStaffPage implements Page {
         }
         if (editing) save(existing);
         refresh();
+        if (editing) {
+            UI.info(root, fullName + " (" + existing.id + ") has been updated.");
+        } else {
+            UI.info(root, roleName(newRole) + " " + fullName + " has been added.\n\n"
+                    + "Login username:  " + newId + "\n"
+                    + "First password:  " + AuthService.initialPasswordOf(loginRole(newRole)) + "\n\n"
+                    + "They will be asked to set a new password the first time they log in.");
+        }
+    }
+
+    private void resetPassword() {
+        StaffRow row = selectedRow();
+        if (row == null) return;
+        if (!UI.confirm(root, "Reset the password of " + row.name + " (" + row.id + ")?\n\n"
+                + "Use this when the staff member forgot their password.")) return;
+        String password = AuthService.resetPassword(row.id);
+        if (password == null) {
+            UI.error(root, "This staff member's login account could not be found.");
+            return;
+        }
+        UI.info(root, "Password reset for " + row.name + ".\n\n"
+                + "Login username:  " + row.id + "\n"
+                + "Password:  " + password + "\n\n"
+                + "They will be asked to set a new password when they log in.");
+    }
+
+    private static String detailLabelFor(String code) {
+        return code.equals("I") ? "Speciality" : "Department / Detail";
+    }
+
+    private static Role loginRole(String code) {
+        switch (code) {
+            case "I": return Role.INSTRUCTOR;
+            case "F": return Role.FACILITIES_OFFICER;
+            default: return Role.ATTENDANCE_OFFICER;
+        }
     }
 
     private List<String> existingIds(String roleCode) {
@@ -215,7 +265,9 @@ public class ManageStaffPage implements Page {
             DataStore.staff.remove(row.member);
             DataStore.saveStaff();
         }
+        AuthService.forget(row.id);   // password and profile picture are removed
         refresh();
+        UI.info(root, row.name + " (" + row.id + ") has been deleted.");
     }
 
     private int roleIndex(String code) {
