@@ -319,7 +319,7 @@ public class ManageClassSchedulePage implements Page {
         addDetailCard(grid, "Duration", c.getDurationMinutes() + " minutes");
         addDetailCard(grid, "Students", session.getBookedCount() + " / " + c.getCapacity());
         addDetailCard(grid, "Seats Left", String.valueOf(session.getSeatsLeft()));
-        addDetailCard(grid, "Monthly Fee", String.format("RM %.2f", c.getMonthlyFee()));
+        addDetailCard(grid, "Fee per Session", String.format("RM %.2f", c.getSessionFee()));
         addDetailCard(grid, "Venue", c.getVenue());
         addDetailCard(grid, "Session Status", cancelled ? "Cancelled" : "Scheduled");
         body.add(grid, BorderLayout.CENTER);
@@ -604,7 +604,7 @@ public class ManageClassSchedulePage implements Page {
             addField("Time (HH:mm)", timeField, row++);
             addField("Duration (minutes)", durationField, row++);
             addField("Capacity", capacityField, row++);
-            addField("Monthly Fee (RM)", feeField, row++);
+            addField("Fee per Session (RM)", feeField, row++);
             addField("Venue", venueField, row++);
             GridBagConstraints filler = constraints(0, row);
             filler.gridwidth = 2;
@@ -615,14 +615,14 @@ public class ManageClassSchedulePage implements Page {
                 timeField.setText("18:00");
                 durationField.setText("90");
                 capacityField.setText("12");
-                feeField.setText("120.00");
+                feeField.setText("30.00");
             } else {
                 nameField.setText(existing.getName());
                 disciplineField.setText(existing.getDiscipline());
                 timeField.setText(existing.getTime().toString());
                 durationField.setText(String.valueOf(existing.getDurationMinutes()));
                 capacityField.setText(String.valueOf(existing.getCapacity()));
-                feeField.setText(String.valueOf(existing.getMonthlyFee()));
+                feeField.setText(String.valueOf(existing.getSessionFee()));
                 venueField.setText(existing.getVenue());
                 for (JCheckBox box : dayBoxes) {
                     DayOfWeek day = DayOfWeek.valueOf(box.getText().toUpperCase());
