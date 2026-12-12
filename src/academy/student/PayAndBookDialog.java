@@ -107,7 +107,7 @@ public final class PayAndBookDialog {
                 boolean tick = preselected != null && preselected.getClassInfo().getId().equals(c.getId())
                         && preselected.getDate().equals(s.getDate());
                 m.addRow(new Object[] { tick, Format.date(s.getDate()), Format.time(c.getTime()),
-                        s.getSeatsLeft() + " / " + c.getCapacity(), Format.rm(c.getSessionFee()) });
+                        Billing.seatsText(s), Format.rm(c.getSessionFee()) });
             }
             info.setText(rows.isEmpty() ? "No available sessions for this class (all booked or full)."
                     : c.getName() + " with " + DataStore.instructor(c.getInstructorId()).getName() + ", "
@@ -177,6 +177,10 @@ public final class PayAndBookDialog {
                 result[0] = Billing.payAndBook(studentId, chosen, (String) method.getSelectedItem(), receipt[0]);
             } catch (java.io.IOException ex) {
                 UI.error(d, "Could not save the receipt picture: " + ex.getMessage());
+                return;
+            } catch (IllegalStateException ex) {   // a session became full while the dialog was open
+                UI.error(d, "Sorry, " + ex.getMessage() + "\nPlease choose again.");
+                load.run();
                 return;
             }
             d.dispose();

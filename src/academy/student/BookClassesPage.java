@@ -134,7 +134,7 @@ public class BookClassesPage implements Page {
                     : s.getSeatsLeft() <= 0 ? "Full" : "Open";
             aShown.add(s);
             aModel.addRow(new Object[] { Format.date(s.getDate()), Format.time(c.getTime()), c.getName(), c.getDiscipline(),
-                    instructor, c.getVenue(), s.getSeatsLeft() + " / " + c.getCapacity(), Format.rm(c.getSessionFee()), status });
+                    instructor, c.getVenue(), Billing.seatsText(s), Format.rm(c.getSessionFee()), status });
         }
     }
 

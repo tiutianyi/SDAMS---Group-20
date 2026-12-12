@@ -55,18 +55,9 @@ public class PaymentPage implements Page {
         UI.onSelect(fClass, this::refresh);
         UI.onSelect(fStatus, this::refresh);
 
-        // payments are added when booking (Book Classes > Pay & Book); here students manage the paid bookings
+        // payments are added when booking (Book Classes > Pay & Book).
+        // Rescheduling and cancelling are done in Book Classes > My Bookings, so this page only shows payments.
         JButton view = UI.button("View Receipt", UI.Kind.SECONDARY);
-        JButton reschedule = UI.button("Reschedule / Change Class", UI.Kind.OUTLINE);
-        JButton cancel = UI.button("Cancel Booking", UI.Kind.DANGER);
-        reschedule.addActionListener(e -> {
-            Booking b = selectedBooking();
-            if (b != null && BookingActions.reschedule(root, b)) refresh();
-        });
-        cancel.addActionListener(e -> {
-            Booking b = selectedBooking();
-            if (b != null && BookingActions.cancel(root, b)) refresh();
-        });
         view.addActionListener(e -> {
             int i = table.getSelectedRow();
             if (i < 0) { UI.error(root, "Please select a payment first."); return; }
@@ -83,12 +74,8 @@ public class PaymentPage implements Page {
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        // row 1: filters, row 2: actions for the selected payment (so buttons never overlap)
-        top.add(UI.toolbar(UI.field("Search", search), UI.field("Class", fClass), UI.field("Status", fStatus)), BorderLayout.NORTH);
-        JLabel hint = UI.subtitle("Select a payment, then:");
-        JPanel actions = UI.toolbar(hint, view, reschedule, cancel);
-        actions.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
-        top.add(actions, BorderLayout.SOUTH);
+        top.add(UI.toolbar(UI.field("Search", search), UI.field("Class", fClass), UI.field("Status", fStatus)), BorderLayout.WEST);
+        top.add(UI.toolbar(UI.field(" ", view)), BorderLayout.EAST);
 
         JPanel north = new JPanel(new BorderLayout(0, 16));
         north.setOpaque(false);
@@ -99,10 +86,11 @@ public class PaymentPage implements Page {
         body.setOpaque(false);
         body.add(north, BorderLayout.NORTH);
         body.add(UI.scroll(table), BorderLayout.CENTER);
-        body.add(UI.subtitle("To pay, book a class in Book Classes. Bookings are non-refundable; refunds are only given if the instructor cancels."),
+        body.add(UI.subtitle("To pay, book a class in Book Classes. To reschedule or cancel, use Book Classes > My Bookings. "
+                + "Bookings are non-refundable; refunds are only given if the instructor cancels."),
                 BorderLayout.SOUTH);
 
-        root = UI.page("Manage Payment", "Search and view your payments and receipts, and reschedule or cancel paid bookings.", body);
+        root = UI.page("Manage Payment", "Search and view your payments, refunds and receipts.", body);
     }
 
     @Override public JComponent getComponent() { return root; }
@@ -151,17 +139,6 @@ public class PaymentPage implements Page {
         if (p.isRefundRecord()) return "";
         Booking b = bookingOf(p);
         return b == null ? "-" : b.getDisplayStatus();
-    }
-
-    /** The booking of the selected payment row (shows an error and returns null if there isn't one). */
-    private Booking selectedBooking() {
-        int i = table.getSelectedRow();
-        if (i < 0) { UI.error(root, "Please select a payment first."); return null; }
-        Payment p = shown.get(i);
-        if (p.isRefundRecord()) { UI.error(root, "This row is a refund record. Please select the payment of a booking."); return null; }
-        Booking b = bookingOf(p);
-        if (b == null) UI.error(root, "This payment is not linked to a booking.");
-        return b;
     }
 
     /** Receipt for one transaction (all payments that share a reference number). */

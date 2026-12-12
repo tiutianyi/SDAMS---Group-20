@@ -91,6 +91,19 @@ public final class Billing {
      */
     public static String payAndBook(String studentId, List<Session> sessions, String method, java.io.File receipt)
             throws java.io.IOException {
+        // final safety check with fresh seat counts: a full or started session can never be booked,
+        // whichever screen the booking comes from
+        for (Session s : sessions) {
+            Session fresh = DataStore.session(s.getClassInfo(), s.getDate());
+            if (fresh.getSeatsLeft() <= 0) {
+                throw new IllegalStateException(s.getClassInfo().getName() + " on " + academy.data.Format.date(s.getDate())
+                        + " is full. Nothing was charged.");
+            }
+            if (hasStarted(fresh)) {
+                throw new IllegalStateException(s.getClassInfo().getName() + " on " + academy.data.Format.date(s.getDate())
+                        + " has already started. Nothing was charged.");
+            }
+        }
         String reference = null;
         List<Payment> created = new java.util.ArrayList<>();
         for (Session s : sessions) {
@@ -119,6 +132,11 @@ public final class Billing {
         DataStore.saveBookings();
         DataStore.savePayments();
         return reference;
+    }
+
+    /** Seats shown to students, e.g. "3 left of 8" or "Full" (never "8 / 8", which looks like fully booked). */
+    public static String seatsText(Session s) {
+        return s.getSeatsLeft() <= 0 ? "Full" : s.getSeatsLeft() + " left of " + s.getClassInfo().getCapacity();
     }
 
     /* ---------- student cancels: no refund ---------- */

@@ -100,7 +100,7 @@ public final class BookingActions {
                 String why = Billing.changeProblem(b, s);
                 rows.add(s);
                 m.addRow(new Object[] { Format.date(s.getDate()), Format.time(c.getTime()),
-                        s.getSeatsLeft() + " / " + c.getCapacity(), Format.rm(c.getSessionFee()),
+                        Billing.seatsText(s), Format.rm(c.getSessionFee()),
                         why == null ? "Open" : shortReason(why) });
             }
             boolean pricier = c.getSessionFee() > paid + 0.001;
