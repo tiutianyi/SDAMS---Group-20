@@ -200,7 +200,11 @@ public class ManageAttendancePage implements Page {
                 m.addRow(new Object[] { sid, DataStore.student(sid).getName(),
                         rec == null ? "" : rec.getStatus(), rec == null ? "" : rec.getRemarks() });
             }
-            if (c.getStudentIds().isEmpty()) note.setText("No students are enrolled in this class yet. Add them in Manage Students.");
+            if (academy.instructor.CancelledSessionStore.isCancelled(c.getId(), day)) {
+                String reason = academy.instructor.CancelledSessionStore.getReason(c.getId(), day);
+                note.setText("This session was CANCELLED by the instructor" + (reason == null || reason.isEmpty() ? "." : ": " + reason));
+            }
+            else if (c.getStudentIds().isEmpty()) note.setText("No students are enrolled in this class yet. Add them in Manage Students.");
             else if (!existing.isEmpty()) note.setText("Attendance already exists for this class and date. Saving will UPDATE it.");
             else if (!c.getDays().contains(day.getDayOfWeek())) note.setText("Note: " + c.getName() + " is normally held on " + c.getSchedule() + ".");
             else note.setText("Choose a status for each student, then save.");
@@ -216,6 +220,9 @@ public class ManageAttendancePage implements Page {
             LocalDate day = UI.getDate(dateSpin);
             if (m.getRowCount() == 0) { UI.error(d, "There are no students in this class."); return; }
             if (day.isAfter(LocalDate.now())) { UI.error(d, "You cannot take attendance for a future date."); return; }
+            if (academy.instructor.CancelledSessionStore.isCancelled(c.getId(), day)) {
+                UI.error(d, "This session was cancelled by the instructor, so there is no attendance to take."); return;
+            }
             int missing = 0;
             for (int i = 0; i < m.getRowCount(); i++) if (String.valueOf(m.getValueAt(i, 2)).isEmpty()) missing++;
             if (missing > 0) { UI.error(d, "Please choose a status for every student (" + missing + " left)."); return; }

@@ -19,6 +19,7 @@ public class AttendanceOfficerFrame extends AppFrame {
 
     public AttendanceOfficerFrame() {
         super("Attendance Officer");
+        academy.instructor.CancelledSessionStore.load();   // to know which sessions instructors cancelled
         managePage = new ManageAttendancePage();
         addPage(OVERVIEW, "Overview", new OverviewPage(this));
         addPage(STUDENTS, "Manage Students", new ManageStudentsPage());
