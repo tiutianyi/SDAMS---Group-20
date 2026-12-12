@@ -17,12 +17,12 @@ public class ClassInfo {
     private LocalTime time;
     private int durationMinutes;
     private int capacity;
-    private double monthlyFee;
+    private double sessionFee;     // price of ONE class session (RM)
     private String venue;
     private List<String> studentIds;   // enrolled students (used for attendance)
 
     public ClassInfo(String id, String name, String discipline, String instructorId, List<DayOfWeek> days,
-                     LocalTime time, int durationMinutes, int capacity, double monthlyFee, String venue,
+                     LocalTime time, int durationMinutes, int capacity, double sessionFee, String venue,
                      List<String> studentIds) {
         this.id = id;
         this.name = name;
@@ -32,7 +32,7 @@ public class ClassInfo {
         this.time = time;
         this.durationMinutes = durationMinutes;
         this.capacity = capacity;
-        this.monthlyFee = monthlyFee;
+        this.sessionFee = sessionFee;
         this.venue = venue;
         this.studentIds = new ArrayList<>(studentIds);
     }
@@ -45,7 +45,7 @@ public class ClassInfo {
     public LocalTime getTime() { return time; }
     public int getDurationMinutes() { return durationMinutes; }
     public int getCapacity() { return capacity; }
-    public double getMonthlyFee() { return monthlyFee; }
+    public double getSessionFee() { return sessionFee; }
     public String getVenue() { return venue; }
     public List<String> getStudentIds() { return studentIds; }
 
