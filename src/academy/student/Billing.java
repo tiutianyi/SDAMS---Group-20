@@ -47,6 +47,34 @@ public final class Billing {
         return !java.time.LocalDateTime.of(s.getDate(), s.getClassInfo().getTime()).isAfter(java.time.LocalDateTime.now());
     }
 
+    /* ---------- link with the Instructor module ---------- */
+
+    /** True if the instructor cancelled this class session (Instructor > Manage Class Schedule). */
+    public static boolean cancelledByInstructor(String classId, LocalDate date) {
+        return academy.instructor.CancelledSessionStore.isCancelled(classId, date);
+    }
+
+    public static String instructorCancelReason(String classId, LocalDate date) {
+        String r = academy.instructor.CancelledSessionStore.getReason(classId, date);
+        return r == null || r.isEmpty() ? "-" : r;
+    }
+
+    /**
+     * Any booking whose session was cancelled by the instructor is cancelled and refunded.
+     * Runs for all students, so refunds are recorded even if a student hasn't logged in.
+     * @return the bookings of the given student that were refunded now
+     */
+    public static List<Booking> processInstructorCancellations(String studentId) {
+        List<Booking> mine = new java.util.ArrayList<>();
+        for (Booking b : new java.util.ArrayList<>(DataStore.bookings)) {
+            if ("Booked".equals(b.getStatus()) && cancelledByInstructor(b.getClassId(), b.getSessionDate())) {
+                cancel(b);
+                if (b.getStudentId().equals(studentId)) mine.add(b);
+            }
+        }
+        return mine;
+    }
+
     /** True if the student already has an active booking for this class on this date. */
     public static boolean alreadyBooked(String studentId, String classId, LocalDate date) {
         return DataStore.bookings.stream().anyMatch(b -> b.getStudentId().equals(studentId)
@@ -66,6 +94,8 @@ public final class Billing {
             ClassInfo c = s.getClassInfo();
             if (alreadyBooked(studentId, c.getId(), s.getDate())) continue;
 
+            if (cancelledByInstructor(c.getId(), s.getDate())) continue;   // instructor cancelled this session
+
             String bookingId = DataStore.nextBookingId();
             DataStore.bookings.add(new Booking(bookingId, studentId, c.getId(), s.getDate(), "Booked", LocalDate.now()));
 
@@ -80,6 +110,9 @@ public final class Billing {
             String saved = ReceiptImages.save(receipt, reference);   // copy picture into data/receipts
             for (Payment pay : created) pay.setReceiptFile(saved);
         }
+        // booking a class enrols the student, so the Attendance Officer can mark their attendance
+        for (Session s : sessions) s.getClassInfo().enrol(studentId);
+        DataStore.saveClasses();
         DataStore.saveBookings();
         DataStore.savePayments();
         return reference;

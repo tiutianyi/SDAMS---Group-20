@@ -101,6 +101,7 @@ public class BookClassesPage implements Page {
 
     @Override
     public void refresh() {
+        Billing.processInstructorCancellations(studentId);
         renderAvailable();
         renderMine();
     }
@@ -128,7 +129,8 @@ public class BookClassesPage implements Page {
                     + Format.date(s.getDate())).toLowerCase();
             if (!q.isEmpty() && !text.contains(q)) continue;
 
-            String status = myActiveBooking(c.getId(), s.getDate()) != null ? "Booked"
+            String status = Billing.cancelledByInstructor(c.getId(), s.getDate()) ? "Cancelled"
+                    : myActiveBooking(c.getId(), s.getDate()) != null ? "Booked"
                     : s.getSeatsLeft() <= 0 ? "Full" : "Open";
             aShown.add(s);
             aModel.addRow(new Object[] { Format.date(s.getDate()), Format.time(c.getTime()), c.getName(), c.getDiscipline(),
@@ -142,6 +144,11 @@ public class BookClassesPage implements Page {
         Session s = DataStore.session(aShown.get(i).getClassInfo(), aShown.get(i).getDate()); // fresh seat count
         ClassInfo c = s.getClassInfo();
         if (myActiveBooking(c.getId(), s.getDate()) != null) { UI.error(root, "You already booked this class."); return; }
+        if (Billing.cancelledByInstructor(c.getId(), s.getDate())) {
+            UI.error(root, "This session was cancelled by the instructor.\nReason: "
+                    + Billing.instructorCancelReason(c.getId(), s.getDate()));
+            return;
+        }
         if (s.getSeatsLeft() <= 0) { UI.error(root, "Sorry, this class is full."); return; }
 
         // payment is required: the booking is only created after paying
@@ -187,7 +194,9 @@ public class BookClassesPage implements Page {
                 "Time", Format.time(c.getTime()) + " (" + c.getDurationMinutes() + " min)",
                 "Venue", c.getVenue(), "Booked On", Format.date(b.getBookedOn()),
                 "Price", Format.rm(Billing.priceOf(b)), "Payment", Billing.paymentStatus(b),
-                "Payment Ref", Billing.paymentOf(b) == null ? "-" : Billing.paymentOf(b).getReference());
+                "Payment Ref", Billing.paymentOf(b) == null ? "-" : Billing.paymentOf(b).getReference(),
+                "Note", Billing.cancelledByInstructor(b.getClassId(), b.getSessionDate())
+                        ? "Cancelled by instructor: " + Billing.instructorCancelReason(b.getClassId(), b.getSessionDate()) : "-");
         JButton close = UI.button("Close", UI.Kind.SECONDARY);
         JDialog d = UI.dialog(root, "Booking Details", body, close);
         close.addActionListener(e -> d.dispose());
@@ -205,6 +214,7 @@ public class BookClassesPage implements Page {
         // other upcoming dates of the same class with free seats that the student hasn't booked
         List<Session> options = DataStore.sessionsBetween(today, today.plusDays(BOOK_AHEAD_DAYS)).stream()
                 .filter(s -> !Billing.hasStarted(s))
+                .filter(s -> !Billing.cancelledByInstructor(s.getClassInfo().getId(), s.getDate()))
                 .filter(s -> s.getClassInfo().getId().equals(c.getId()) && !s.getDate().equals(b.getSessionDate())
                         && s.getSeatsLeft() > 0 && myActiveBooking(c.getId(), s.getDate()) == null)
                 .collect(Collectors.toList());

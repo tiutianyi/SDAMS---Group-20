@@ -99,6 +99,7 @@ public final class PayAndBookDialog {
             rows.addAll(DataStore.sessionsBetween(today, today.plusDays(BOOK_AHEAD_DAYS)).stream()
                     .filter(s -> s.getClassInfo().getId().equals(c.getId()))
                     .filter(s -> !Billing.hasStarted(s))
+                    .filter(s -> !Billing.cancelledByInstructor(s.getClassInfo().getId(), s.getDate()))
                     .filter(s -> s.getSeatsLeft() > 0 && !Billing.alreadyBooked(studentId, c.getId(), s.getDate()))
                     .collect(Collectors.toList()));
             m.setRowCount(0);
