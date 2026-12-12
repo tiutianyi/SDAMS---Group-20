@@ -381,6 +381,60 @@ public class ManageClassSchedulePage implements Page {
         return button;
     }
 
+    // -------------------- Form checks --------------------
+
+    /** @return what is wrong with the form, or null if it can be saved */
+    private String formProblem(ClassForm form) {
+        if (form.getClassName().isEmpty()) return "Please enter the class name.";
+        if (form.getDiscipline().isEmpty()) return "Please enter the discipline (e.g. Karate).";
+        if (form.getVenue().isEmpty()) return "Please enter the venue (e.g. Dojo A).";
+        List<DayOfWeek> days = form.getSelectedDays();
+        if (days.isEmpty()) return "Please select at least one class day.";
+
+        LocalTime time;
+        try { time = LocalTime.parse(form.getTime()); }
+        catch (Exception e) { return "Start time must be in 24-hour HH:MM format, e.g. 18:00."; }
+        if (time.isBefore(LocalTime.of(6, 0)) || time.isAfter(LocalTime.of(22, 0)))
+            return "Classes can only start between 06:00 and 22:00.";
+
+        int duration, capacity;
+        double fee;
+        try { duration = Integer.parseInt(form.getDuration()); }
+        catch (NumberFormatException e) { return "Duration must be a whole number of minutes, e.g. 90."; }
+        if (duration < 30 || duration > 240) return "Duration must be between 30 and 240 minutes.";
+        try { capacity = Integer.parseInt(form.getCapacity()); }
+        catch (NumberFormatException e) { return "Capacity must be a whole number, e.g. 12."; }
+        if (capacity < 1 || capacity > 100) return "Capacity must be between 1 and 100 students.";
+        try { fee = Double.parseDouble(form.getFee()); }
+        catch (NumberFormatException e) { return "Fee per session must be a number, e.g. 30.00."; }
+        if (fee < 0 || fee > 1000) return "Fee per session must be between RM 0 and RM 1000.";
+
+        // capacity cannot go below seats already booked in an upcoming session
+        if (form.editing != null) {
+            int maxBooked = 0;
+            for (Session sess : DataStore.sessionsBetween(LocalDate.now(), LocalDate.now().plusDays(60))) {
+                if (sess.getClassInfo().getId().equals(form.editing.getId())) maxBooked = Math.max(maxBooked, sess.getBookedCount());
+            }
+            if (capacity < maxBooked)
+                return "Capacity cannot be less than " + maxBooked + ", because an upcoming session already has " + maxBooked + " bookings.";
+        }
+
+        // clash check: same venue, or same instructor, on the same day at an overlapping time
+        LocalTime end = time.plusMinutes(duration);
+        for (ClassInfo other : DataStore.classes) {
+            if (form.editing != null && other.getId().equals(form.editing.getId())) continue;
+            boolean sameDay = other.getDays().stream().anyMatch(days::contains);
+            boolean overlap = time.isBefore(other.getTime().plusMinutes(other.getDurationMinutes())) && other.getTime().isBefore(end);
+            if (!sameDay || !overlap) continue;
+            if (other.getVenue().equalsIgnoreCase(form.getVenue()))
+                return form.getVenue() + " is already used by " + other.getName() + " (" + other.getSchedule() + ").\n"
+                        + "Please choose another venue, day or time.";
+            if (other.getInstructorId().equals(instructor.getId()))
+                return "You already teach " + other.getName() + " at that time (" + other.getSchedule() + ").";
+        }
+        return null;
+    }
+
     // -------------------- Add / Edit form --------------------
 
     private void addClass() {
@@ -438,12 +492,9 @@ public class ManageClassSchedulePage implements Page {
         final boolean[] confirmed = { false };
         cancelButton.addActionListener(e -> dialog.dispose());
         saveButton.addActionListener(e -> {
-            if (!form.isFormValid()) {
-                UI.error(dialog, "Please check all required fields and numeric values.");
-                return;
-            }
-            if (form.getSelectedDays().isEmpty()) {
-                UI.error(dialog, "Please select at least one class day.");
+            String problem = formProblem(form);   // FIX: tell the instructor exactly what is wrong
+            if (problem != null) {
+                UI.error(dialog, problem);
                 return;
             }
             confirmed[0] = true;
@@ -474,6 +525,19 @@ public class ManageClassSchedulePage implements Page {
             detailsDialog.setLocationRelativeTo(SwingUtilities.getWindowAncestor(root));
             return;
         }
+        // FIX: students may have paid for sessions on days the class will no longer run
+        List<DayOfWeek> newDays = form.getSelectedDays();
+        List<academy.model.Booking> affected = DataStore.bookings.stream()
+                .filter(b -> b.getClassId().equals(oldClass.getId()) && "Booked".equals(b.getStatus())
+                        && !b.getSessionDate().isBefore(LocalDate.now())
+                        && !newDays.contains(b.getSessionDate().getDayOfWeek()))
+                .collect(Collectors.toList());
+        if (!affected.isEmpty() && !UI.confirm(detailsDialog, affected.size() + " upcoming booking(s) are on days this class will no longer run.\n"
+                + "They will be cancelled and the students refunded. Continue?")) {
+            detailsDialog.setContentPane(buildDetailsContent(detailsDialog, selectedSession));
+            detailsDialog.pack();
+            return;
+        }
         try {
             List<DayOfWeek> days = form.getSelectedDays();
             ClassInfo updated = new ClassInfo(oldClass.getId(), form.getClassName(), form.getDiscipline(),
@@ -484,6 +548,8 @@ public class ManageClassSchedulePage implements Page {
             if (index >= 0) {
                 DataStore.classes.set(index, updated);
                 DataStore.saveClasses();
+                for (academy.model.Booking b : affected) academy.student.Billing.cancel(b);   // cancel + refund
+                if (!affected.isEmpty()) UI.info(root, affected.size() + " booking(s) were cancelled and refunded.");
                 refresh();
                 // Keep details visible and update it with the saved class information.
                 Session refreshedSession = new Session(updated, selectedSession.getDate(),
@@ -566,7 +632,10 @@ public class ManageClassSchedulePage implements Page {
                 new JCheckBox("Sunday")
         };
 
+        final ClassInfo editing;   // null when adding a new class
+
         ClassForm(ClassInfo existing) {
+            this.editing = existing;
             setLayout(new GridBagLayout());
             setBackground(Color.WHITE);
             for (JTextField field : Arrays.asList(nameField, disciplineField, timeField,

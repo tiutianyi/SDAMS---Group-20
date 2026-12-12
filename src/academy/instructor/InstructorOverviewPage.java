@@ -109,6 +109,8 @@ public class InstructorOverviewPage implements Page {
         ).stream()
                 .filter(s -> s.getClassInfo().getInstructorId()
                         .equals(instructor.getId()))
+                // FIX: sessions the instructor cancelled are not upcoming classes
+                .filter(s -> !CancelledSessionStore.isCancelled(s.getClassInfo().getId(), s.getDate()))
                 .collect(Collectors.toList());
 
         // 4. Calculate average instructor rating.

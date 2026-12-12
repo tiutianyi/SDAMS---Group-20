@@ -77,9 +77,11 @@ public class InstructorRatingsPage implements Page {
         filterPanel.add(searchField);
         filterPanel.add(new JLabel("Class:"));
         filterPanel.add(classFilter);
-        filterPanel.add(new JLabel("From:"));
+        filterPanel.add(new JLabel("From (YYYY-MM-DD):"));
+        fromDateField.setToolTipText("Example: 2026-12-01");
         filterPanel.add(fromDateField);
-        filterPanel.add(new JLabel("To:"));
+        filterPanel.add(new JLabel("To (YYYY-MM-DD):"));
+        toDateField.setToolTipText("Example: 2026-12-31");
         filterPanel.add(toDateField);
         filterPanel.add(applyButton);
         filterPanel.add(resetButton);

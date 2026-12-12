@@ -71,6 +71,7 @@ public class InstructorCalendarPanel extends JPanel {
         buildHeader();
         buildCalendar();
 
+        updateMonthControls();   // FIX: show the current month/year in the dropdowns when the calendar opens
         refreshCalendar();
     }
 
@@ -399,7 +400,7 @@ public class InstructorCalendarPanel extends JPanel {
                     SwingConstants.CENTER
             );
 
-            dot.setFont(Theme.bold(14));
+            dot.setFont(Theme.symbol(14));   // FIX: Poppins has no dot symbol, Dialog font always does
             dot.setForeground(Theme.ABSENT);
 
             String tooltip = dayClasses.stream()
