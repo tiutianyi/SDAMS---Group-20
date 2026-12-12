@@ -40,8 +40,8 @@ public class OverviewPage implements Page {
 
         JPanel money = UI.cardRow(3);
         classCount = UI.statCard(money, "Classes", Theme.MAIN_BLUE);
-        monthRevenue = UI.statCard(money, "Revenue This Month", Theme.PRESENT);
-        revenueTotal = UI.statCard(money, "Total Revenue (after refunds)", Theme.PRESENT);
+        monthRevenue = UI.statCard(money, "Payments This Month", Theme.PRESENT);
+        revenueTotal = UI.statCard(money, "Payments Received (after refunds)", Theme.PRESENT);
 
         JTable payments = UI.table(paymentModel);
         payments.getColumnModel().getColumn(5).setCellRenderer(new UI.BadgeRenderer());
@@ -68,7 +68,8 @@ public class OverviewPage implements Page {
         studentCount.setText(String.valueOf(DataStore.students.size()));
         classCount.setText(String.valueOf(DataStore.classes.size()));
 
-        // refunds are stored as negative records, so a plain sum is already the amount after refunds
+        // Payments recorded in the system only. The Manager's Revenue Report also includes the older
+        // monthly history, so its totals are bigger. Refunds are negative records, so a plain sum is after refunds.
         YearMonth now = YearMonth.now();
         monthRevenue.setText(Format.rm(DataStore.payments.stream()
                 .filter(p -> p.getDate() != null && YearMonth.from(p.getDate()).equals(now))
