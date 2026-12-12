@@ -254,11 +254,27 @@ public class InstructorIssueFacilityProblemPage implements Page {
 
         
         Object[] options;
+        // Once the Facilities Officer has started (In Progress / Resolved) the report can no longer be edited,
+        // so the officer never works on something different from what was reported.
+        boolean editable = "Pending".equalsIgnoreCase(p.getStatus());
 
         if (showingArchive) {
             options = new Object[]{"Close"};
-        } else {
+        } else if (editable) {
             options = new Object[]{"Edit Report", "Delete", "Close"};
+        } else {
+            options = new Object[]{"Delete", "Close"};
+            JLabel locked = new JLabel("<html>This report is " + p.getStatus()
+                    + " by the Facilities Officer, so it can no longer be edited.</html>");
+            locked.setFont(Theme.font(12));
+            locked.setForeground(Theme.GRAY);
+            GridBagConstraints lockGbc = new GridBagConstraints();
+            lockGbc.gridx = 0;
+            lockGbc.gridy = 20;
+            lockGbc.gridwidth = 2;
+            lockGbc.anchor = GridBagConstraints.WEST;
+            lockGbc.insets = new Insets(10, 8, 0, 8);
+            panel.add(locked, lockGbc);
         }
 
         int choice = JOptionPane.showOptionDialog(
@@ -267,10 +283,11 @@ public class InstructorIssueFacilityProblemPage implements Page {
                 null, options, options[options.length - 1]
         );
 
-        if (!showingArchive) {
-            if (choice == 0) {
+        if (!showingArchive && choice >= 0) {
+            String picked = String.valueOf(options[choice]);
+            if (picked.equals("Edit Report")) {
                 editReport(p);
-            } else if (choice == 1) {
+            } else if (picked.equals("Delete")) {
                 archiveReport(p);
             }
         }
@@ -515,6 +532,10 @@ public class InstructorIssueFacilityProblemPage implements Page {
     }
 
     private void editReport(FacilityProblem p) {
+        if (!"Pending".equalsIgnoreCase(p.getStatus())) {
+            UI.error(root, "This report is already " + p.getStatus() + " and can no longer be edited.");
+            return;
+        }
         JPanel panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBackground(Color.WHITE);

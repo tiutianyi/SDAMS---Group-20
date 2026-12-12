@@ -24,6 +24,7 @@ import academy.data.DataStore;
 import academy.model.ClassInfo;
 import academy.model.Instructor;
 import academy.model.Session;
+import academy.data.Format;
 
 public class ManageClassSchedulePage implements Page {
 
@@ -258,7 +259,7 @@ public class ManageClassSchedulePage implements Page {
         dialog.setResizable(false);
         dialog.setContentPane(buildDetailsContent(dialog, session));
         dialog.pack();
-        dialog.setMinimumSize(new Dimension(590, 510));
+        dialog.setMinimumSize(new Dimension(700, 480));
         dialog.setLocationRelativeTo(owner);
         dialog.setVisible(true);
     }
@@ -308,7 +309,7 @@ public class ManageClassSchedulePage implements Page {
         section.setForeground(new Color(105, 119, 151));
         body.add(section, BorderLayout.NORTH);
 
-        JPanel grid = new JPanel(new GridLayout(0, 2, 12, 12));
+        JPanel grid = new JPanel(new GridLayout(0, 3, 10, 10));   // 3 columns keeps the window short enough for laptop screens
         grid.setBackground(Color.WHITE);
         addDetailCard(grid, "Class ID", c.getId());
         addDetailCard(grid, "Class Name", c.getName());
@@ -322,7 +323,11 @@ public class ManageClassSchedulePage implements Page {
         addDetailCard(grid, "Fee per Session", String.format("RM %.2f", c.getSessionFee()));
         addDetailCard(grid, "Venue", c.getVenue());
         addDetailCard(grid, "Session Status", cancelled ? "Cancelled" : "Scheduled");
-        body.add(grid, BorderLayout.CENTER);
+        JPanel middle = new JPanel(new BorderLayout(0, 14));
+        middle.setOpaque(false);
+        middle.add(grid, BorderLayout.NORTH);
+        middle.add(buildRoster(session, cancelled), BorderLayout.CENTER);
+        body.add(middle, BorderLayout.CENTER);
 
         if (cancelled && reason != null && !reason.isBlank()) {
             JLabel reasonLabel = new JLabel("Cancellation reason: " + reason);
@@ -350,6 +355,71 @@ public class ManageClassSchedulePage implements Page {
         rootPanel.add(body, BorderLayout.CENTER);
         rootPanel.add(footer, BorderLayout.SOUTH);
         return rootPanel;
+    }
+
+    /**
+     * The students who booked this session. For a session that has already happened, the attendance
+     * the Attendance Officer marked is shown too.
+     */
+    private JPanel buildRoster(Session session, boolean cancelled) {
+        ClassInfo c = session.getClassInfo();
+        LocalDate day = session.getDate();
+        // for a cancelled session, show the students who had booked (they were refunded)
+        List<String> ids = cancelled
+                ? DataStore.bookings.stream().filter(b -> b.getClassId().equals(c.getId()) && b.getSessionDate().equals(day))
+                        .map(academy.model.Booking::getStudentId).distinct().collect(Collectors.toList())
+                : academy.attendance.AttendanceSessions.expectedStudents(c, day);
+        boolean past = day.isBefore(LocalDate.now())
+                || (day.equals(LocalDate.now()) && !c.getTime().isAfter(java.time.LocalTime.now()));
+
+        DefaultTableModel m = UI.model("Student ID", "Name", "Phone", cancelled ? "Payment" : past ? "Attendance" : "Booking");
+        int present = 0, absent = 0, late = 0, notMarked = 0;
+        for (String id : ids) {
+            String status = "Booked";
+            if (past) {
+                academy.model.AttendanceRecord rec = DataStore.attendance.stream()
+                        .filter(a -> a.getClassId().equals(c.getId()) && a.getDate().equals(day) && a.getStudentId().equals(id))
+                        .findFirst().orElse(null);
+                status = rec == null ? "Not Marked" : rec.getStatus();
+                if (rec == null) notMarked++;
+                else if ("Present".equals(status)) present++;
+                else if ("Absent".equals(status)) absent++;
+                else late++;
+            }
+            academy.model.Student st = DataStore.student(id);
+            if (cancelled) {   // show what happened to the student's payment (Refunded, or No Refund if they had cancelled themselves)
+                academy.model.Booking bk = DataStore.bookings.stream().filter(x -> x.getClassId().equals(c.getId())
+                        && x.getSessionDate().equals(day) && x.getStudentId().equals(id)).findFirst().orElse(null);
+                status = bk == null ? "-" : academy.student.Billing.paymentStatus(bk);
+            }
+            m.addRow(new Object[] { id, st.getName(), Format.orDash(st.getPhone()), status });
+        }
+        JTable t = UI.table(m);
+        t.getColumnModel().getColumn(3).setCellRenderer(new UI.BadgeRenderer());
+        UI.setColumnWidths(t, 80, 200, 120, 110);
+        JScrollPane sp = UI.scroll(t);
+        sp.setPreferredSize(new Dimension(520, Math.min(4, Math.max(ids.size(), 1)) * 34 + 40));
+
+        String heading = (past ? "STUDENTS & ATTENDANCE" : "BOOKED STUDENTS") + "  (" + ids.size() + ")";
+        JLabel title = new JLabel(heading);
+        title.setFont(Theme.bold(11));
+        title.setForeground(new Color(105, 119, 151));
+        String summary;
+        if (ids.isEmpty()) summary = "No students have booked this session yet.";
+        else if (cancelled) summary = "This session was cancelled. Students who had a booking were refunded.";
+        else if (past) summary = present + " present, " + late + " late, " + absent + " absent"
+                + (notMarked > 0 ? ", " + notMarked + " not marked yet by the Attendance Officer" : "") + ".";
+        else summary = "Attendance will appear here after the class, once the Attendance Officer marks it.";
+        JLabel note = new JLabel(summary);
+        note.setFont(Theme.font(12));
+        note.setForeground(Theme.GRAY);
+
+        JPanel panel = new JPanel(new BorderLayout(0, 6));
+        panel.setOpaque(false);
+        panel.add(title, BorderLayout.NORTH);
+        panel.add(ids.isEmpty() ? new JLabel(" ") : sp, BorderLayout.CENTER);
+        panel.add(note, BorderLayout.SOUTH);
+        return panel;
     }
 
     private void addDetailCard(JPanel parent, String labelText, String valueText) {
@@ -567,20 +637,59 @@ public class ManageClassSchedulePage implements Page {
 
     private void cancelSession(Session session, JDialog detailsDialog) {
         ClassInfo c = session.getClassInfo();
-        String reason = JOptionPane.showInputDialog(detailsDialog,
-                "Please enter the cancellation reason:", "Cancel Class Session", JOptionPane.QUESTION_MESSAGE);
+        String reason = askCancelReason(detailsDialog, session);
         if (reason == null) return;
-        if (reason.trim().isEmpty()) {
-            UI.error(detailsDialog, "Please enter a cancellation reason.");
-            return;
-        }
-        if (!UI.confirm(detailsDialog, "Cancel " + c.getName() + " on " + session.getDate().format(dateFormat) + "?")) return;
+        long count = DataStore.bookings.stream().filter(b -> b.getClassId().equals(c.getId())
+                && b.getSessionDate().equals(session.getDate()) && "Booked".equals(b.getStatus())).count();
         CancelledSessionStore.cancel(c.getId(), session.getDate(), reason.trim());
+        // refund the booked students straight away (not only when they next log in)
+        academy.student.Billing.processInstructorCancellations("");
+        UI.info(detailsDialog, "Session cancelled." + (count > 0 ? " " + count + " student(s) have been refunded." : ""));
         refresh();
         Session updatedSession = new Session(c, session.getDate(), DataStore.bookedCount(c.getId(), session.getDate()));
         detailsDialog.setContentPane(buildDetailsContent(detailsDialog, updatedSession));
         detailsDialog.pack();
         detailsDialog.setLocationRelativeTo(SwingUtilities.getWindowAncestor(root));
+    }
+
+    /** Styled dialog asking why the session is cancelled. Returns the reason, or null if the instructor went back. */
+    private String askCancelReason(JDialog owner, Session session) {
+        ClassInfo c = session.getClassInfo();
+        JComboBox<String> reasonBox = UI.combo();
+        for (String r : new String[] { "Instructor is unwell", "Public holiday", "Venue unavailable / maintenance",
+                "Instructor has an emergency", "Other (type below)" }) reasonBox.addItem(r);
+        JTextField other = UI.textField(26);
+        other.setEnabled(false);
+        reasonBox.addActionListener(e -> other.setEnabled(reasonBox.getSelectedIndex() == reasonBox.getItemCount() - 1));
+
+        int booked = session.getBookedCount();
+        JPanel form = new JPanel(new GridLayout(0, 1, 0, 10));
+        form.setOpaque(false);
+        form.add(UI.details("Class", c.getName(), "Date", session.getDate().format(dateFormat),
+                "Booked students", String.valueOf(booked)));
+        form.add(UI.field("Reason *", reasonBox));
+        form.add(UI.field("Other reason", other));
+        if (booked > 0) {
+            JLabel warn = new JLabel("<html>The " + booked + " booked student(s) will be refunded automatically.</html>");
+            warn.setFont(Theme.font(12));
+            warn.setForeground(RED);
+            form.add(warn);
+        }
+
+        JButton back = UI.button("Back", UI.Kind.SECONDARY);
+        JButton confirm = UI.button("Cancel Session", UI.Kind.DANGER);
+        JDialog d = UI.dialog(owner, "Cancel Class Session", form, back, confirm);
+        final String[] result = { null };
+        back.addActionListener(e -> d.dispose());
+        confirm.addActionListener(e -> {
+            boolean isOther = reasonBox.getSelectedIndex() == reasonBox.getItemCount() - 1;
+            String text = isOther ? other.getText().trim() : String.valueOf(reasonBox.getSelectedItem());
+            if (text.isEmpty()) { UI.error(d, "Please type the reason."); return; }
+            result[0] = text;
+            d.dispose();
+        });
+        d.setVisible(true);
+        return result[0];
     }
 
     private void restoreSession(Session session, JDialog detailsDialog) {
@@ -620,12 +729,12 @@ public class ManageClassSchedulePage implements Page {
 
     private static class ClassForm extends JPanel {
         private final JTextField nameField = new JTextField(20);
-        private final JTextField disciplineField = new JTextField(20);
-        private final JTextField timeField = new JTextField(20);
-        private final JTextField durationField = new JTextField(20);
+        private final JComboBox<String> disciplineBox = UI.combo();   // editable: pick or type a new style
+        private final JComboBox<String> timeBox = UI.combo();
+        private final JComboBox<String> durationBox = UI.combo();
         private final JTextField capacityField = new JTextField(20);
         private final JTextField feeField = new JTextField(20);
-        private final JTextField venueField = new JTextField(20);
+        private final JComboBox<String> venueBox = UI.combo();        // editable: pick or type a new venue
         private final JCheckBox[] dayBoxes = {
                 new JCheckBox("Monday"), new JCheckBox("Tuesday"), new JCheckBox("Wednesday"),
                 new JCheckBox("Thursday"), new JCheckBox("Friday"), new JCheckBox("Saturday"),
@@ -638,15 +747,19 @@ public class ManageClassSchedulePage implements Page {
             this.editing = existing;
             setLayout(new GridBagLayout());
             setBackground(Color.WHITE);
-            for (JTextField field : Arrays.asList(nameField, disciplineField, timeField,
-                    durationField, capacityField, feeField, venueField)) {
+            for (JTextField field : Arrays.asList(nameField, capacityField, feeField)) {
                 UI.styleInput(field);
                 field.setPreferredSize(new Dimension(230, 38));
                 field.setFont(Theme.font(13));
             }
+            fillChoices(existing);
+            for (JComboBox<String> box : Arrays.asList(disciplineBox, timeBox, durationBox, venueBox)) {
+                box.setPreferredSize(new Dimension(230, 38));
+                box.setFont(Theme.font(13));
+            }
             int row = 0;
             addField("Class Name", nameField, row++);
-            addField("Discipline / Style", disciplineField, row++);
+            addField("Discipline / Style", disciplineBox, row++);
 
             JLabel daysLabel = requiredLabel("Class Days");
             GridBagConstraints labelGbc = constraints(0, row);
@@ -670,29 +783,31 @@ public class ManageClassSchedulePage implements Page {
             daysGbc.insets = new Insets(8, 0, 8, 0);
             add(daysPanel, daysGbc);
 
-            addField("Time (HH:mm)", timeField, row++);
-            addField("Duration (minutes)", durationField, row++);
+            addField("Start Time", timeBox, row++);
+            addField("Duration", durationBox, row++);
             addField("Capacity", capacityField, row++);
             addField("Fee per Session (RM)", feeField, row++);
-            addField("Venue", venueField, row++);
+            addField("Venue", venueBox, row++);
             GridBagConstraints filler = constraints(0, row);
             filler.gridwidth = 2;
             filler.weighty = 1;
             add(Box.createVerticalGlue(), filler);
 
             if (existing == null) {
-                timeField.setText("18:00");
-                durationField.setText("90");
+                timeBox.setSelectedItem("18:00");
+                durationBox.setSelectedItem(durationLabel(90));
+                disciplineBox.setSelectedItem("");
+                venueBox.setSelectedItem("");
                 capacityField.setText("12");
                 feeField.setText("30.00");
             } else {
                 nameField.setText(existing.getName());
-                disciplineField.setText(existing.getDiscipline());
-                timeField.setText(existing.getTime().toString());
-                durationField.setText(String.valueOf(existing.getDurationMinutes()));
+                disciplineBox.setSelectedItem(existing.getDiscipline());
+                timeBox.setSelectedItem(existing.getTime().toString());
+                durationBox.setSelectedItem(durationLabel(existing.getDurationMinutes()));
                 capacityField.setText(String.valueOf(existing.getCapacity()));
-                feeField.setText(String.valueOf(existing.getSessionFee()));
-                venueField.setText(existing.getVenue());
+                feeField.setText(String.format("%.2f", existing.getSessionFee()));
+                venueBox.setSelectedItem(existing.getVenue());
                 for (JCheckBox box : dayBoxes) {
                     DayOfWeek day = DayOfWeek.valueOf(box.getText().toUpperCase());
                     box.setSelected(existing.getDays().contains(day));
@@ -700,7 +815,51 @@ public class ManageClassSchedulePage implements Page {
             }
         }
 
-        private void addField(String text, JTextField field, int row) {
+        /** Fills the dropdowns: times every 30 minutes, durations, and the disciplines / venues already in use. */
+        private void fillChoices(ClassInfo existing) {
+            for (int h = 6; h <= 22; h++) {
+                timeBox.addItem(String.format("%02d:00", h));
+                if (h < 22) timeBox.addItem(String.format("%02d:30", h));
+            }
+            for (int m = 30; m <= 240; m += 15) durationBox.addItem(durationLabel(m));
+            if (existing != null) {
+                String t = existing.getTime().toString();
+                if (((DefaultComboBoxModel<String>) timeBox.getModel()).getIndexOf(t) < 0) timeBox.addItem(t);
+                String d = durationLabel(existing.getDurationMinutes());
+                if (((DefaultComboBoxModel<String>) durationBox.getModel()).getIndexOf(d) < 0) durationBox.addItem(d);
+            }
+            java.util.Set<String> disciplines = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            disciplines.addAll(Arrays.asList("Karate", "Taekwondo", "Muay Thai", "Krav Maga", "Judo", "Boxing",
+                    "Brazilian Jiu-Jitsu", "Wing Chun"));
+            DataStore.classes.forEach(c -> disciplines.add(c.getDiscipline()));
+            java.util.Set<String> venues = new java.util.TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+            venues.addAll(Arrays.asList("Dojo A", "Dojo B", "Ring Room"));
+            DataStore.classes.forEach(c -> venues.add(c.getVenue()));
+            disciplineBox.addItem("");
+            disciplines.forEach(disciplineBox::addItem);
+            venueBox.addItem("");
+            venues.forEach(venueBox::addItem);
+            disciplineBox.setEditable(true);
+            venueBox.setEditable(true);
+            disciplineBox.setToolTipText("Choose a style, or type a new one");
+            venueBox.setToolTipText("Choose a venue, or type a new one");
+        }
+
+        private static String durationLabel(int minutes) {
+            return minutes + " minutes";
+        }
+
+        /** Text typed in an editable dropdown, matched to an existing choice so "karate" becomes "Karate". */
+        private static String chosen(JComboBox<String> box) {
+            Object v = box.isEditable() ? box.getEditor().getItem() : box.getSelectedItem();
+            String text = v == null ? "" : v.toString().trim().replaceAll("\\s+", " ");
+            for (int i = 0; i < box.getItemCount(); i++) {
+                if (box.getItemAt(i).equalsIgnoreCase(text)) return box.getItemAt(i);
+            }
+            return text;
+        }
+
+        private void addField(String text, JComponent field, int row) {
             GridBagConstraints labelGbc = constraints(0, row);
             labelGbc.anchor = GridBagConstraints.WEST;
             labelGbc.insets = new Insets(8, 0, 8, 18);
@@ -748,11 +907,11 @@ public class ManageClassSchedulePage implements Page {
         }
 
         String getClassName() { return nameField.getText().trim(); }
-        String getDiscipline() { return disciplineField.getText().trim(); }
-        String getTime() { return timeField.getText().trim(); }
-        String getDuration() { return durationField.getText().trim(); }
+        String getDiscipline() { return chosen(disciplineBox); }
+        String getTime() { return String.valueOf(timeBox.getSelectedItem()); }
+        String getDuration() { return String.valueOf(durationBox.getSelectedItem()).replace(" minutes", "").trim(); }
         String getCapacity() { return capacityField.getText().trim(); }
         String getFee() { return feeField.getText().trim(); }
-        String getVenue() { return venueField.getText().trim(); }
+        String getVenue() { return chosen(venueBox); }
     }
 }
