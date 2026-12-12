@@ -102,19 +102,27 @@ final class Seed {
         administrators.add(new Administrator("ADM004", "Morgan Tan", "morgan.tan"));
     }
 
+    /**
+     * Revenue history from before this system was used (kept in revenue.txt).
+     * It stops at the month before the first real payment, so every month with real
+     * payments is reported from the actual payment records instead.
+     * Amounts use the per-session price scale (about RM 30 per class registration).
+     */
     static void createRevenue() {
-        addRevenue(2024, new int[] { 20, 22, 24, 23, 26, 28, 27, 30, 29, 32, 34, 38 },
-                new double[] { 3000, 3300, 3600, 3450, 3900, 4200, 4050, 4500, 4350, 4800, 5100, 5700 });
-        addRevenue(2025, new int[] { 28, 31, 34, 33, 37, 39, 38, 42, 41, 46, 49, 54 },
-                new double[] { 4200, 4650, 5100, 4950, 5550, 5850, 5700, 6300, 6150, 6900, 7350, 8100 });
-        addRevenue(2026, new int[] { 32, 36, 41, 39, 45, 50, 48, 55, 53, 61, 65, 72 },
-                new double[] { 4800, 5400, 6120, 5880, 6840, 7560, 7200, 8280, 8040, 9360, 9900, 10800 });
-    }
-
-    private static void addRevenue(int year, int[] registrations, double[] revenue) {
-        for (int month = 1; month <= 12; month++) {
-            monthlyRevenue.add(new DataStore.RevenueRecord(YearMonth.of(year, month),
-                    registrations[month - 1], revenue[month - 1]));
+        YearMonth firstReal = payments.stream().map(Payment::getMonth).min(YearMonth::compareTo)
+                .orElse(YearMonth.now());
+        int[][] registrations = {
+                { 20, 22, 24, 23, 26, 28, 27, 30, 29, 32, 34, 38 },     // 2024
+                { 28, 31, 34, 33, 37, 39, 38, 42, 41, 46, 49, 54 },     // 2025
+                { 32, 36, 41, 39, 45, 50, 48, 55, 53, 61, 65, 72 } };   // 2026
+        for (int y = 0; y < registrations.length; y++) {
+            for (int m = 1; m <= 12; m++) {
+                YearMonth month = YearMonth.of(2024 + y, m);
+                if (!month.isBefore(firstReal)) return;
+                int regs = registrations[y][m - 1];
+                double revenue = regs * 30 + (regs % 7) * 5;          // mix of RM 25 - 40 sessions
+                monthlyRevenue.add(new DataStore.RevenueRecord(month, regs, revenue));
+            }
         }
     }
 
