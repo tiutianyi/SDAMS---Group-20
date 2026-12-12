@@ -433,7 +433,10 @@ public final class DataStore {
     }
 
     public static String nextStudentId() {
-        return nextId(students.stream().map(Student::getId).collect(Collectors.toList()), "S", 3);
+        // payment records of deleted students are kept, so their IDs are never given to a new student
+        List<String> used = students.stream().map(Student::getId).collect(Collectors.toList());
+        payments.forEach(p -> used.add(p.getStudentId()));
+        return nextId(used, "S", 3);
     }
 
     public static String nextAttendanceId() {
