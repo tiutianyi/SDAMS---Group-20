@@ -1,16 +1,20 @@
 package academy.facilities;
 
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.List;
 
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.table.DefaultTableModel;
@@ -21,370 +25,184 @@ import academy.common.UI;
 import academy.data.DataStore;
 import academy.model.Equipment;
 
+/** Equipment Inventory: add, view, search, update and delete equipment. */
 public class EquipmentPage implements Page {
 
-    private JPanel root;
-
-    private JTextField searchField = UI.textField(20);
-
-    private final DefaultTableModel model =
-            UI.model("Equipment ID", "Equipment Name", "Category",
-                    "Quantity", "Condition", "Location");
-
-    private JTable table;
+    private final JPanel root;
+    private final JTextField searchField = UI.textField(22);
+    private final DefaultTableModel model = UI.model("Equipment ID", "Equipment Name", "Category",
+            "Quantity", "Condition", "Location", "Stock");
+    private final JTable table = UI.table(model);
+    private final List<Equipment> shown = new ArrayList<>();
+    private final JLabel countLabel = UI.subtitle(" ");
 
     public EquipmentPage() {
-
-        // Live search
         UI.onChange(searchField, this::refresh);
+        table.getColumnModel().getColumn(4).setCellRenderer(new UI.BadgeRenderer());
+        table.getColumnModel().getColumn(6).setCellRenderer(new UI.BadgeRenderer());
+        UI.setColumnWidths(table, 95, 190, 160, 75, 100, 140, 100);
+        table.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) { if (e.getClickCount() == 2) viewSelected(); }
+        });
 
-        // Equipment table
-        table = UI.table(model);
-
-        // Action buttons
         JButton view = UI.button("View", UI.Kind.SECONDARY);
         JButton add = UI.button("+ Add Equipment");
         JButton edit = UI.button("Update", UI.Kind.SECONDARY);
         JButton delete = UI.button("Delete", UI.Kind.DANGER);
-
-        // Button actions
         view.addActionListener(e -> viewSelected());
-        add.addActionListener(e -> addEquipment());
-        edit.addActionListener(e -> updateEquipment());
+        add.addActionListener(e -> openForm(null));
+        edit.addActionListener(e -> { Equipment sel = selected(); if (sel != null) openForm(sel); });
         delete.addActionListener(e -> deleteEquipment());
 
-        // Top toolbar
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
+        top.add(UI.toolbar(UI.field("Search (ID, name, category, location, condition)", searchField),
+                UI.field(" ", view)), BorderLayout.WEST);
+        top.add(UI.toolbar(UI.field(" ", add), UI.field(" ", edit), UI.field(" ", delete)), BorderLayout.EAST);
 
-        top.add(
-            UI.toolbar(
-                UI.field("Search", searchField),
-                UI.field(" ", view)
-            ),
-            BorderLayout.WEST
-        );
+        JPanel north = new JPanel(new BorderLayout(0, 8));
+        north.setOpaque(false);
+        north.add(top, BorderLayout.NORTH);
+        north.add(countLabel, BorderLayout.SOUTH);
 
-        top.add(
-            UI.toolbar(
-                UI.field(" ", add),
-                UI.field(" ", edit),
-                UI.field(" ", delete)
-            ),
-            BorderLayout.EAST
-        );
-
-        // Main content
         JPanel content = new JPanel(new BorderLayout(0, 12));
         content.setOpaque(false);
-
-        content.add(top, BorderLayout.NORTH);
+        content.add(north, BorderLayout.NORTH);
         content.add(UI.scroll(table), BorderLayout.CENTER);
+        content.add(UI.subtitle("Low Stock = quantity of " + Facilities.LOW_STOCK
+                + " or less. Damaged and low-stock items should be repaired or restocked."), BorderLayout.SOUTH);
 
-        root = UI.page(
-            "Equipment Inventory",
-            "Add, view, search, update and delete academy equipment.",
-            content
-        );
-
+        root = UI.page("Equipment Inventory", "Add, view, search, update and delete academy equipment.", content);
     }
 
-    @Override
-    public JComponent getComponent() {
-        return root;
-    }
+    @Override public JComponent getComponent() { return root; }
 
     @Override
     public void refresh() {
-
         String query = searchField.getText().trim().toLowerCase();
-
         model.setRowCount(0);
-
-        List<Equipment> equipmentList = DataStore.equipment;
-
-        for (Equipment equipment : equipmentList) {
-
-            String text = (equipment.getEquipmentId() + " "
-                + equipment.getEquipmentName()).toLowerCase();
-        if (text.contains(query)) {
-            addTableRow(equipment);
-            }
-        }
-    }
-
-    // Display one equipment record in the table.
-    private void addTableRow(Equipment e) {
-
-        model.addRow(new Object[] {
-                e.getEquipmentId(),
-                e.getEquipmentName(),
-                e.getCategory(),
-                e.getQuantity(),
-                e.getCondition(),
-                e.getLocation()
-        });
-    }
-
-    // Add new equipment.
-    private void addEquipment() {
-
-        JTextField nameField = new JTextField();
-        JComboBox<String> categoryField = new JComboBox<>(
-        new String[] {
-                "Training Mats",
-                "Protective Gear",
-                "Striking Equipment",
-                "Training Uniforms",
-                "Training Accessories",
-                "Fitness Equipment"
-        });
-        JTextField quantityField = new JTextField();
-        JComboBox<String> conditionBox = new JComboBox<>(
-                new String[] {"Good", "Fair", "Damaged"});
-        JComboBox<String> locationField = new JComboBox<>(
-        new String[] {
-                "Training Room A",
-                "Training Room B",
-                "Training Room C",
-                "Training Room D"
-        });
-
-        JPanel panel = new JPanel(new GridLayout(0, 2, 8, 8));
-
-        panel.add(new JLabel("Equipment Name:"));
-        panel.add(nameField);
-
-        panel.add(new JLabel("Category:"));
-        panel.add(categoryField);
-
-        panel.add(new JLabel("Quantity:"));
-        panel.add(quantityField);
-
-        panel.add(new JLabel("Condition:"));
-        panel.add(conditionBox);
-
-        panel.add(new JLabel("Location:"));
-        panel.add(locationField);
-
-        int result = JOptionPane.showConfirmDialog(
-                root,
-                panel,
-                "Add Equipment",
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE
-        );
-
-        if (result != JOptionPane.OK_OPTION) {
-            return;
-        }
-
-        String name = nameField.getText().trim();
-        String category = (String) categoryField.getSelectedItem();
-        String quantityText = quantityField.getText().trim();
-        String condition = (String) conditionBox.getSelectedItem();
-        String location = (String) locationField.getSelectedItem();
-
-        if (name.isEmpty() || category.isEmpty()
-                || quantityText.isEmpty() || location.isEmpty()) {
-
-            UI.error(root, "Please fill in all fields.");
-            return;
-        }
-
-        try {
-
-            int quantity = Integer.parseInt(quantityText);
-
-            if (quantity < 0) {
-                UI.error(root, "Quantity cannot be negative.");
-                return;
-            }
-
-            String id = DataStore.nextEquipmentId();
-
-            Equipment equipment = new Equipment(
-                    id, name, category, quantity, condition, location
-            );
-
-            DataStore.addEquipment(equipment);
-
-            UI.info(root, "Equipment added successfully.");
-
-            refresh();
-
-        } catch (NumberFormatException e) {
-            UI.error(root, "Please enter a valid whole number for quantity.");
-        }
-    }
-
-    // Update selected equipment.
-    private void updateEquipment() {
-
-        int selectedRow = table.getSelectedRow();
-
-        if (selectedRow < 0) {
-            UI.error(root, "Please select an equipment record first.");
-            return;
-        }
-
-        String equipmentId = (String) model.getValueAt(selectedRow, 0);
-
-        Equipment selected = null;
-
+        shown.clear();
+        int attention = 0;
         for (Equipment e : DataStore.equipment) {
-            if (e.getEquipmentId().equals(equipmentId)) {
-                selected = e;
-                break;
-            }
+            String text = (e.getEquipmentId() + " " + e.getEquipmentName() + " " + e.getCategory() + " "
+                    + e.getLocation() + " " + e.getCondition() + " " + Facilities.stockStatus(e)).toLowerCase();
+            if (!query.isEmpty() && !text.contains(query)) continue;
+            shown.add(e);
+            if (Facilities.needsAttention(e)) attention++;
+            model.addRow(new Object[] { e.getEquipmentId(), e.getEquipmentName(), e.getCategory(), e.getQuantity(),
+                    e.getCondition(), e.getLocation(), Facilities.isLowStock(e) ? "Low Stock" : "OK" });
         }
-
-        if (selected == null) {
-            return;
-        }
-
-        JTextField nameField = new JTextField(selected.getEquipmentName());
-        JTextField categoryField = new JTextField(selected.getCategory());
-        JTextField quantityField =
-                new JTextField(String.valueOf(selected.getQuantity()));
-
-        JComboBox<String> conditionBox = new JComboBox<>(
-                new String[] {"Good", "Fair", "Damaged"});
-
-        conditionBox.setSelectedItem(selected.getCondition());
-
-        JTextField locationField = new JTextField(selected.getLocation());
-
-        JPanel panel = new JPanel(new GridLayout(0, 2, 8, 8));
-
-        panel.add(new JLabel("Equipment Name:"));
-        panel.add(nameField);
-
-        panel.add(new JLabel("Category:"));
-        panel.add(categoryField);
-
-        panel.add(new JLabel("Quantity:"));
-        panel.add(quantityField);
-
-        panel.add(new JLabel("Condition:"));
-        panel.add(conditionBox);
-
-        panel.add(new JLabel("Location:"));
-        panel.add(locationField);
-
-        int result = JOptionPane.showConfirmDialog(
-                root,
-                panel,
-                "Update Equipment",
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE
-        );
-
-        if (result != JOptionPane.OK_OPTION) {
-            return;
-        }
-
-        String name = nameField.getText().trim();
-        String category = categoryField.getText().trim();
-        String quantityText = quantityField.getText().trim();
-        String condition = (String) conditionBox.getSelectedItem();
-        String location = locationField.getText().trim();
-
-        if (name.isEmpty() || category.isEmpty()
-                || quantityText.isEmpty() || location.isEmpty()) {
-
-            UI.error(root, "Please fill in all fields.");
-            return;
-        }
-
-        try {
-
-            int quantity = Integer.parseInt(quantityText);
-
-            if (quantity < 0) {
-                UI.error(root, "Quantity cannot be negative.");
-                return;
-            }
-
-            Equipment updated = new Equipment(
-                    equipmentId,
-                    name,
-                    category,
-                    quantity,
-                    condition,
-                    location
-            );
-
-            DataStore.updateEquipment(updated);
-
-            UI.info(root, "Equipment updated successfully.");
-
-            refresh();
-
-        } catch (NumberFormatException e) {
-            UI.error(root, "Please enter a valid whole number for quantity.");
-        }
+        countLabel.setText("Showing " + shown.size() + " of " + DataStore.equipment.size() + " items"
+                + (attention > 0 ? "   |   " + attention + " need attention (low stock or damaged)" : ""));
     }
 
-    // Delete selected equipment.
+    private Equipment selected() {
+        int row = table.getSelectedRow();
+        if (row < 0) { UI.error(root, "Please select an equipment record first."); return null; }
+        return shown.get(table.convertRowIndexToModel(row));
+    }
+
+    /* ---------------- Add / Update (same form) ---------------- */
+
+    private void openForm(Equipment existing) {
+        boolean editing = existing != null;
+        String id = editing ? existing.getEquipmentId() : DataStore.nextEquipmentId();
+
+        JTextField idField = UI.textField(18);
+        idField.setText(id);
+        idField.setEditable(false);
+        idField.setBackground(Theme.ROW_HOVER);
+        JTextField nameField = UI.textField(18);
+        JComboBox<String> categoryBox = UI.combo();
+        Facilities.categories().forEach(categoryBox::addItem);
+        JTextField quantityField = UI.textField(18);
+        JComboBox<String> conditionBox = UI.combo();
+        for (String c : Facilities.CONDITIONS) conditionBox.addItem(c);
+        JComboBox<String> locationBox = UI.combo();
+        Facilities.locations().forEach(locationBox::addItem);
+        if (editing) {
+            nameField.setText(existing.getEquipmentName());
+            categoryBox.setSelectedItem(existing.getCategory());
+            quantityField.setText(String.valueOf(existing.getQuantity()));
+            conditionBox.setSelectedItem(existing.getCondition());
+            locationBox.setSelectedItem(existing.getLocation());
+        }
+
+        JPanel form = new JPanel(new GridBagLayout());
+        form.setOpaque(false);
+        GridBagConstraints g = new GridBagConstraints();
+        g.fill = GridBagConstraints.HORIZONTAL;
+        g.insets = new Insets(5, 0, 5, 12);
+        g.weightx = 1;
+        g.gridy = 0; g.gridx = 0; form.add(UI.field("Equipment ID (auto)", idField), g);
+        g.gridx = 1; form.add(UI.field("Equipment Name *", nameField), g);
+        g.gridy = 1; g.gridx = 0; form.add(UI.field("Category", categoryBox), g);
+        g.gridx = 1; form.add(UI.field("Quantity *", quantityField), g);
+        g.gridy = 2; g.gridx = 0; form.add(UI.field("Condition", conditionBox), g);
+        g.gridx = 1; form.add(UI.field("Location", locationBox), g);
+        g.gridy = 3; g.gridx = 0; g.gridwidth = 2;
+        form.add(UI.subtitle("* required. Quantity must be a whole number from 0 to 9999."), g);
+
+        JButton cancel = UI.button("Cancel", UI.Kind.SECONDARY);
+        JButton save = UI.button(editing ? "Save Changes" : "Add Equipment");
+        JDialog d = UI.dialog(root, editing ? "Update Equipment" : "Add Equipment", form, cancel, save);
+        cancel.addActionListener(e -> d.dispose());
+        save.addActionListener(e -> {
+            String name = nameField.getText().trim().replaceAll("\\s+", " ");
+            String category = String.valueOf(categoryBox.getSelectedItem());
+            String condition = String.valueOf(conditionBox.getSelectedItem());
+            String location = String.valueOf(locationBox.getSelectedItem());
+            String qtyText = quantityField.getText().trim();
+            if (name.isEmpty()) { UI.error(d, "Please enter the equipment name."); return; }
+            if (name.length() > 40) { UI.error(d, "Equipment name is too long (max 40 characters)."); return; }
+            if (!qtyText.matches("\\d{1,4}")) { UI.error(d, "Quantity must be a whole number from 0 to 9999."); return; }
+            int quantity = Integer.parseInt(qtyText);
+
+            boolean duplicate = DataStore.equipment.stream().anyMatch(x -> !x.getEquipmentId().equals(id)
+                    && x.getEquipmentName().equalsIgnoreCase(name) && x.getLocation().equalsIgnoreCase(location));
+            if (duplicate && !UI.confirm(d, "\"" + name + "\" is already recorded in " + location + ".\n\n"
+                    + "It is usually better to update the quantity of the existing record.\nSave anyway?")) return;
+
+            Equipment item = new Equipment(id, name, category, quantity, condition, location);
+            if (editing) DataStore.updateEquipment(item);
+            else DataStore.addEquipment(item);
+            d.dispose();
+            refresh();
+            String warn = Facilities.needsAttention(item)
+                    ? "\n\nNote: this item is " + Facilities.stockStatus(item).toLowerCase() + "." : "";
+            UI.info(root, (editing ? "Equipment updated successfully." : "Equipment " + id + " added successfully.") + warn);
+        });
+        d.setVisible(true);
+    }
+
+    /* ---------------- Delete ---------------- */
+
     private void deleteEquipment() {
-
-        int selectedRow = table.getSelectedRow();
-
-        if (selectedRow < 0) {
-            UI.error(root, "Please select an equipment record first.");
-            return;
-        }
-
-        String equipmentId = (String) model.getValueAt(selectedRow, 0);
-
-        int confirm = JOptionPane.showConfirmDialog(
-                root,
-                "Are you sure you want to delete equipment "
-                        + equipmentId + "?",
-                "Confirm Delete",
-                JOptionPane.YES_NO_OPTION
-        );
-
-        if (confirm == JOptionPane.YES_OPTION) {
-
-            DataStore.deleteEquipment(equipmentId);
-
-            UI.info(root, "Equipment deleted successfully.");
-
-            refresh();
-        }
+        Equipment e = selected();
+        if (e == null) return;
+        if (!UI.confirm(root, "Delete " + e.getEquipmentName() + " (" + e.getEquipmentId() + ")?\n\n"
+                + "This removes the record from the inventory.")) return;
+        DataStore.deleteEquipment(e.getEquipmentId());
+        refresh();
+        UI.info(root, "Equipment deleted successfully.");
     }
+
+    /* ---------------- View ---------------- */
 
     private void viewSelected() {
-        int row = table.getSelectedRow();
-
-        if (row == -1) {
-            UI.error(root, "Please select an equipment record to view.");
-            return;
-        }
-
-        String equipmentId = model.getValueAt(row, 0).toString();
-
-        for (Equipment equipment : DataStore.equipment) {
-            if (equipment.getEquipmentId().equals(equipmentId)) {
-
-                JOptionPane.showMessageDialog(
-                    root,
-                    "Equipment ID: " + equipment.getEquipmentId()
-                    + "\nEquipment Name: " + equipment.getEquipmentName()
-                    + "\nCategory: " + equipment.getCategory()
-                    + "\nQuantity: " + equipment.getQuantity()
-                    + "\nCondition: " + equipment.getCondition()
-                    + "\nLocation: " + equipment.getLocation(),
-                    "Equipment Details",
-                    JOptionPane.INFORMATION_MESSAGE
-                );
-
-                return;
-            }
-        }
-
-        UI.error(root, "Equipment record not found.");
+        Equipment e = selected();
+        if (e == null) return;
+        JPanel body = UI.details(
+                "Equipment ID", e.getEquipmentId(),
+                "Equipment Name", e.getEquipmentName(),
+                "Category", e.getCategory(),
+                "Quantity", String.valueOf(e.getQuantity()),
+                "Condition", e.getCondition(),
+                "Location", e.getLocation(),
+                "Stock Status", Facilities.stockStatus(e));
+        JButton close = UI.button("Close", UI.Kind.SECONDARY);
+        JDialog d = UI.dialog(root, "Equipment Details", body, close);
+        close.addActionListener(x -> d.dispose());
+        d.setVisible(true);
     }
 }

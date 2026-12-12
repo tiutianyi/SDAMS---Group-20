@@ -1,15 +1,20 @@
 package academy.facilities;
 
-import academy.data.DataStore;
-
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
+import java.awt.Dimension;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
 import java.util.List;
 
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -17,215 +22,175 @@ import javax.swing.table.DefaultTableModel;
 
 import academy.common.Page;
 import academy.common.UI;
+import academy.data.DataStore;
 import academy.model.FacilityProblem;
 
+/** Facility Problems: view, search, filter and update problems reported by instructors. */
 public class FacilityProblemsPage implements Page {
 
-    private JPanel root;
+    private static final String ALL_STATUSES = "All Statuses", ALL_TYPES = "All Types";
 
-    private JTextField searchField = UI.textField(20);
-
-    private final DefaultTableModel model =
-            UI.model("Problem ID", "Description", "Location",
-                    "Reported By", "Date Reported", "Status");
-
-    private JTable table;
+    private final JPanel root;
+    private final JTextField searchField = UI.textField(20);
+    private final JComboBox<String> statusFilter = UI.combo();
+    private final JComboBox<String> typeFilter = UI.combo();
+    private final DefaultTableModel model = UI.model("Problem ID", "Date Reported", "Report Type",
+            "Description", "Reported By", "Status");
+    private final JTable table = UI.table(model);
+    private final List<FacilityProblem> shown = new ArrayList<>();
+    private final JLabel countLabel = UI.subtitle(" ");
+    private boolean loading;
 
     public FacilityProblemsPage() {
+        statusFilter.addItem(ALL_STATUSES);
+        for (String s : Facilities.PROBLEM_STATUSES) statusFilter.addItem(s);
+        statusFilter.setPreferredSize(new Dimension(150, 34));
+        typeFilter.setPreferredSize(new Dimension(170, 34));
+        UI.onChange(searchField, this::applyFilters);
+        UI.onSelect(statusFilter, () -> { if (!loading) applyFilters(); });
+        UI.onSelect(typeFilter, () -> { if (!loading) applyFilters(); });
 
-         // Live search
-        UI.onChange(searchField, this::refresh);
+        table.getColumnModel().getColumn(5).setCellRenderer(new UI.BadgeRenderer());
+        UI.setColumnWidths(table, 85, 105, 130, 330, 180, 110);
+        table.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) { if (e.getClickCount() == 2) viewProblem(); }
+        });
 
-        // Problems table
-        table = UI.table(model);
-
-        // Action buttons
-        javax.swing.JButton view = UI.button("View", UI.Kind.SECONDARY);
-        javax.swing.JButton update = UI.button("Update", UI.Kind.SECONDARY);
-
-        // Button actions
+        JButton view = UI.button("View", UI.Kind.SECONDARY);
+        JButton update = UI.button("Update Status");
+        JButton clear = UI.button("Clear", UI.Kind.SECONDARY);
         view.addActionListener(e -> viewProblem());
         update.addActionListener(e -> updateProblem());
+        clear.addActionListener(e -> {
+            loading = true;
+            searchField.setText("");
+            statusFilter.setSelectedIndex(0);
+            typeFilter.setSelectedIndex(0);
+            loading = false;
+            applyFilters();
+        });
 
-        // Top toolbar
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
+        top.add(UI.toolbar(UI.field("Search", searchField), UI.field("Status", statusFilter),
+                UI.field("Report Type", typeFilter), UI.field(" ", clear)), BorderLayout.WEST);
+        top.add(UI.toolbar(UI.field(" ", view), UI.field(" ", update)), BorderLayout.EAST);
 
-        top.add(
-            UI.toolbar(
-                UI.field("Search", searchField),
-                UI.field(" ", view)
-            ),
-            BorderLayout.WEST
-        );
+        JPanel north = new JPanel(new BorderLayout(0, 8));
+        north.setOpaque(false);
+        north.add(top, BorderLayout.NORTH);
+        north.add(countLabel, BorderLayout.SOUTH);
 
-        top.add(
-            UI.toolbar(
-                UI.field(" ", update)
-            ),
-            BorderLayout.EAST
-        );
-
-        // Main content
         JPanel content = new JPanel(new BorderLayout(0, 12));
         content.setOpaque(false);
-
-        content.add(top, BorderLayout.NORTH);
+        content.add(north, BorderLayout.NORTH);
         content.add(UI.scroll(table), BorderLayout.CENTER);
 
-        root = UI.page(
-            "Facility Problem Management",
-            "View, search and update facility problems reported by instructors.",
-            content
-            );
-        }
-
-    @Override
-    public JComponent getComponent() {
-        return root;
+        root = UI.page("Facility Problem Management",
+                "View, search, filter and update facility problems reported by instructors (newest first).", content);
     }
+
+    @Override public JComponent getComponent() { return root; }
 
     @Override
     public void refresh() {
+        loading = true;
+        Object keep = typeFilter.getSelectedItem();
+        typeFilter.removeAllItems();
+        typeFilter.addItem(ALL_TYPES);
+        List<String> types = new ArrayList<>(List.of(Facilities.REPORT_TYPES));
+        DataStore.facilityProblems.stream().map(Facilities::reportType).filter(t -> !t.equals("-"))
+                .filter(t -> types.stream().noneMatch(x -> x.equalsIgnoreCase(t))).distinct().sorted().forEach(types::add);
+        types.forEach(typeFilter::addItem);
+        typeFilter.setSelectedItem(keep == null ? ALL_TYPES : keep);
+        if (typeFilter.getSelectedIndex() < 0) typeFilter.setSelectedIndex(0);
+        loading = false;
+        applyFilters();
+    }
 
+    private void applyFilters() {
         String query = searchField.getText().trim().toLowerCase();
-
+        String status = statusFilter.getSelectedIndex() <= 0 ? "" : String.valueOf(statusFilter.getSelectedItem());
+        String type = typeFilter.getSelectedIndex() <= 0 ? "" : String.valueOf(typeFilter.getSelectedItem());
         model.setRowCount(0);
-
-        List<FacilityProblem> problems = DataStore.facilityProblems;
-
-        for (FacilityProblem p : problems) {
-
-            String text = (
-                p.getProblemId() + " " +
-                p.getDescription() + " " +
-                p.getLocation() + " " +
-                p.getReportedBy()
-            ).toLowerCase();
-
-            if (!p.isDeleted() && text.contains(query)) {
-                addTableRow(p);
-            }
+        shown.clear();
+        List<FacilityProblem> active = Facilities.activeProblems();
+        for (FacilityProblem p : active) {
+            if (!status.isEmpty() && !status.equalsIgnoreCase(p.getStatus())) continue;
+            if (!type.isEmpty() && !type.equalsIgnoreCase(Facilities.reportType(p))) continue;
+            String text = (p.getProblemId() + " " + p.getDescription() + " " + Facilities.reportType(p) + " "
+                    + Facilities.reporter(p) + " " + p.getStatus() + " " + Facilities.reportedText(p)).toLowerCase();
+            if (!query.isEmpty() && !text.contains(query)) continue;
+            shown.add(p);
+            model.addRow(new Object[] { p.getProblemId(), Facilities.reportedText(p), Facilities.reportType(p),
+                    p.getDescription(), Facilities.reporter(p), p.getStatus() });
         }
+        long open = active.stream().filter(Facilities::isOpen).count();
+        countLabel.setText("Showing " + shown.size() + " of " + active.size() + " problems   |   " + open + " still open");
     }
 
-    // Display a problem in the table.
-    private void addTableRow(FacilityProblem p) {
-
-        model.addRow(new Object[] {
-                p.getProblemId(),
-                p.getDescription(),
-                p.getLocation(),
-                p.getReportedBy(),
-                p.getDateReported(),
-                p.getStatus()
-        });
+    private FacilityProblem selected() {
+        int row = table.getSelectedRow();
+        if (row < 0) { UI.error(root, "Please select a facility problem first."); return null; }
+        return shown.get(table.convertRowIndexToModel(row));
     }
 
-    // Update the selected problem's status.
+    /* ---------------- Update status ---------------- */
+
     private void updateProblem() {
+        FacilityProblem p = selected();
+        if (p == null) return;
 
-        int selectedRow = table.getSelectedRow();
+        JComboBox<String> statusBox = UI.combo();
+        for (String s : Facilities.PROBLEM_STATUSES) statusBox.addItem(s);
+        statusBox.setSelectedItem(p.getStatus());
 
-        if (selectedRow < 0) {
-            UI.error(root, "Please select a facility problem first.");
-            return;
-        }
+        JPanel body = new JPanel(new BorderLayout(0, 14));
+        body.setOpaque(false);
+        body.add(UI.details("Problem ID", p.getProblemId(), "Report Type", Facilities.reportType(p),
+                "Description", p.getDescription(), "Reported By", Facilities.reporter(p),
+                "Date Reported", Facilities.reportedText(p), "Current Status", p.getStatus()), BorderLayout.CENTER);
+        JPanel pick = new JPanel(new GridBagLayout());
+        pick.setOpaque(false);
+        GridBagConstraints g = new GridBagConstraints();
+        g.anchor = GridBagConstraints.WEST;
+        g.insets = new Insets(0, 0, 0, 0);
+        pick.add(UI.field("New Status", statusBox), g);
+        body.add(pick, BorderLayout.SOUTH);
 
-        String problemId = (String) model.getValueAt(selectedRow, 0);
-
-        FacilityProblem selected = null;
-
-        for (FacilityProblem p : DataStore.facilityProblems) {
-
-            if (p.getProblemId().equals(problemId)) {
-                selected = p;
-                break;
-            }
-        }
-
-        if (selected == null) {
-            return;
-        }
-
-        String[] statuses = {
-                "Pending",
-                "In Progress",
-                "Resolved"
-        };
-
-        JComboBox<String> statusBox =
-                new JComboBox<>(statuses);
-
-        statusBox.setSelectedItem(selected.getStatus());
-
-        JPanel panel = new JPanel(new GridLayout(0, 2, 8, 8));
-
-        panel.add(new JLabel("Problem ID:"));
-        panel.add(new JLabel(selected.getProblemId()));
-
-        panel.add(new JLabel("Description:"));
-        panel.add(new JLabel(selected.getDescription()));
-
-        panel.add(new JLabel("New Status:"));
-        panel.add(statusBox);
-
-        int result = JOptionPane.showConfirmDialog(
-                root,
-                panel,
-                "Update Facility Problem",
-                JOptionPane.OK_CANCEL_OPTION,
-                JOptionPane.PLAIN_MESSAGE
-        );
-
-        if (result == JOptionPane.OK_OPTION) {
-
-            String newStatus = (String) statusBox.getSelectedItem();
-
-            DataStore.updateFacilityProblemStatus(
-                problemId, newStatus
-            );
-
-            UI.info(root, "Facility problem updated successfully.");
-
+        JButton cancel = UI.button("Cancel", UI.Kind.SECONDARY);
+        JButton save = UI.button("Save Status");
+        JDialog d = UI.dialog(root, "Update Facility Problem", body, cancel, save);
+        cancel.addActionListener(e -> d.dispose());
+        save.addActionListener(e -> {
+            String newStatus = String.valueOf(statusBox.getSelectedItem());
+            if (newStatus.equalsIgnoreCase(p.getStatus())) { d.dispose(); return; }
+            if ("Resolved".equalsIgnoreCase(p.getStatus())
+                    && !UI.confirm(d, "This problem is already Resolved. Re-open it as " + newStatus + "?")) return;
+            DataStore.updateFacilityProblemStatus(p.getProblemId(), newStatus);
+            d.dispose();
             refresh();
-        }
+            UI.info(root, p.getProblemId() + " is now " + newStatus + ".\nThe instructor will see the new status on their page.");
+        });
+        d.setVisible(true);
     }
+
+    /* ---------------- View ---------------- */
+
     private void viewProblem() {
-
-        int selectedRow = table.getSelectedRow();
-
-        if (selectedRow < 0) {
-            UI.error(root, "Please select a facility problem to view.");
-            return;
-        }
-
-        String problemId = model.getValueAt(selectedRow, 0).toString();
-
-        for (FacilityProblem p : DataStore.facilityProblems) {
-
-            if (p.getProblemId().equals(problemId)) {
-
-                JPanel details = UI.details(
-"Problem ID:", p.getProblemId(),
-                    "Description:", p.getDescription(),
-                    "Location:", p.getLocation(),
-                    "Reported By:", p.getReportedBy(),
-                    "Date Reported:", p.getDateReported(),
-                    "Status:", p.getStatus()
-                );
-
-                JOptionPane.showMessageDialog(
-                    root,
-                    details,
-                    "Facility Problem Details",
-                    JOptionPane.INFORMATION_MESSAGE
-                );
-
-                return;
-            }
-        }
-
-        UI.error(root, "Facility problem not found.");
+        FacilityProblem p = selected();
+        if (p == null) return;
+        long days = Facilities.daysOpen(p);
+        JPanel body = UI.details(
+                "Problem ID", p.getProblemId(),
+                "Report Type", Facilities.reportType(p),
+                "Description", p.getDescription(),
+                "Reported By", Facilities.reporter(p),
+                "Date Reported", Facilities.reportedText(p) + (Facilities.isOpen(p) && days > 0 ? "  (" + days + " day(s) ago)" : ""),
+                "Status", p.getStatus());
+        JButton close = UI.button("Close", UI.Kind.SECONDARY);
+        JDialog d = UI.dialog(root, "Facility Problem Details", body, close);
+        close.addActionListener(x -> d.dispose());
+        d.setVisible(true);
     }
 }

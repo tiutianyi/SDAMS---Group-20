@@ -2,6 +2,7 @@ package academy.facilities;
 
 import academy.common.AppFrame;
 import academy.common.UI;
+import academy.data.DataStore;
 
 /**
  * Role 5: Facilities Officer window.
@@ -25,9 +26,16 @@ public class FacilitiesOfficerFrame extends AppFrame {
 
     @Override
     protected void onProfile() {
-        UI.info(this,
-                "Role: Facilities Officer\n" +
-                "Module: Facilities Management\n\n" +
-                "Manage equipment inventory, facility problems and stock reports.");
+        long low = DataStore.equipment.stream().filter(Facilities::isLowStock).count();
+        long damaged = DataStore.equipment.stream().filter(Facilities::isDamaged).count();
+        long open = Facilities.activeProblems().stream().filter(Facilities::isOpen).count();
+        UI.info(this, "Role: Facilities Officer\n\n"
+                + "What you can do:\n"
+                + "  \u2022 Equipment Inventory - add, view, search, update and delete equipment\n"
+                + "  \u2022 Facility Problems - view, filter and update problems reported by instructors\n"
+                + "  \u2022 Equipment Stock Reports - filter stock, see totals per category, print and export\n\n"
+                + "Right now:\n"
+                + "  " + DataStore.equipment.size() + " equipment item(s), " + low + " low stock, " + damaged + " damaged\n"
+                + "  " + open + " facility problem(s) still open");
     }
 }
