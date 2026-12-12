@@ -213,18 +213,8 @@ public final class RevenueReportPage implements Page {
     }
 
     private PeriodSummary summary(YearMonth month, String label, String chartLabel) {
-        for (DataStore.RevenueRecord record : revenueRecords) {
-            if (record.getMonth().equals(month)) {
-                return new PeriodSummary(label, chartLabel, record.getRevenue(), record.getRegistrations());
-            }
-        }
-        double revenue = DataStore.payments.stream()
-                .filter(payment -> payment.getMonth().equals(month))
-                .mapToDouble(Payment::getAmount).sum();
-        int registrations = (int) DataStore.bookings.stream()
-                .filter(booking -> "Booked".equalsIgnoreCase(booking.getStatus())
-                        && YearMonth.from(booking.getSessionDate()).equals(month)).count();
-        return new PeriodSummary(label, chartLabel, revenue, registrations);
+        // real payments/bookings when the month has them (refunds subtracted), otherwise stored history
+        return new PeriodSummary(label, chartLabel, RevenueData.revenue(month), RevenueData.registrations(month));
     }
 
     private PeriodSummary summary(int yearValue, String label, String chartLabel) {

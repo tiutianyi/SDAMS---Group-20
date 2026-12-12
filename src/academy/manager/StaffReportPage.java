@@ -84,11 +84,11 @@ public final class StaffReportPage implements Page {
                     administrator.getUsername(), "Administrator"));
         }
         for (Instructor instructor : DataStore.instructors) {
-            staff.add(new StaffMember(instructor.getId(), instructor.getName(), "-", "Instructor"));
+            staff.add(new StaffMember(instructor.getId(), instructor.getName(), instructor.getId(), "Instructor"));   // login username = ID
         }
         for (academy.model.StaffMember member : DataStore.staff) {
             String role = roleName(member.getRoleCode(), member.getDetail());
-            staff.add(new StaffMember(member.getId(), member.getName(), member.getEmail(), role));
+            staff.add(new StaffMember(member.getId(), member.getName(), member.getId(), role));   // login username = ID
         }
         totalStaff.setText(String.valueOf(staff.size()));
         totalRoles.setText(String.valueOf(ROLES.size()));

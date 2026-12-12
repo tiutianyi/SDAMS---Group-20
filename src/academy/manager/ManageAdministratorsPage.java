@@ -36,6 +36,8 @@ public final class ManageAdministratorsPage implements Page {
         JButton view = UI.button("View", UI.Kind.SECONDARY);
         JButton edit = UI.button("Edit", UI.Kind.SECONDARY);
         JButton delete = UI.button("Delete", UI.Kind.DANGER);
+        JButton reset = UI.button("Reset Password", UI.Kind.OUTLINE);
+        reset.addActionListener(e -> resetSelected());
         add.addActionListener(e -> openEditor(null));
         view.addActionListener(e -> viewSelected());
         edit.addActionListener(e -> editSelected());
@@ -45,7 +47,7 @@ public final class ManageAdministratorsPage implements Page {
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
         top.add(UI.toolbar(UI.field("Search by name, ID or username", search), UI.field(" ", view),
-                UI.field(" ", edit), UI.field(" ", delete)), BorderLayout.WEST);
+                UI.field(" ", edit), UI.field(" ", reset), UI.field(" ", delete)), BorderLayout.WEST);
         top.add(UI.toolbar(UI.field(" ", add)), BorderLayout.EAST);
 
         JPanel body = new JPanel(new BorderLayout(0, 10));
@@ -102,10 +104,24 @@ public final class ManageAdministratorsPage implements Page {
         if (!UI.confirm(root, "Delete administrator " + administrator.getName() + " (" + administrator.getId() + ")?")) return;
         try {
             DataStore.deleteAdministrator(administrator.getId());
+            academy.login.AuthService.forget(administrator.getId());   // the deleted admin's password is removed
             refresh();
+            UI.info(root, "Administrator " + administrator.getName() + " was deleted and can no longer log in.");
         } catch (IllegalArgumentException ex) {
             UI.error(root, "Could not delete administrator: " + ex.getMessage());
         }
+    }
+
+    /** Sets the selected administrator's password back to the initial password (forgot password). */
+    private void resetSelected() {
+        Administrator administrator = findSelected();
+        if (administrator == null) return;
+        if (!UI.confirm(root, "Reset the password of " + administrator.getName() + " (" + administrator.getId() + ")?\n"
+                + "Their password will go back to the initial administrator password.")) return;
+        String initial = academy.login.AuthService.resetPassword(administrator.getId());
+        if (initial == null) { UI.error(root, "Could not reset the password."); return; }
+        UI.info(root, "Password reset. " + administrator.getName() + " can now log in with username \""
+                + administrator.getUsername() + "\" and password " + initial + ",\nthen change it with Change Password.");
     }
 
     private Administrator findSelected() {
@@ -167,6 +183,12 @@ public final class ManageAdministratorsPage implements Page {
                 UI.error(dialog, "Username must be 3-30 characters and use letters, numbers, '.', '_' or '-'.");
                 return;
             }
+            if (academy.login.AuthService.isReservedUsername(cleanUsername)) {
+                UI.error(dialog, "\"" + cleanUsername + "\" cannot be used as a username, because it would clash with\n"
+                        + "another login (\"manager\" or an ID such as S001, I001, O001, F001, ADM001).\n"
+                        + "Please choose a username like firstname.lastname.");
+                return;
+            }
             try {
                 for (Administrator current : DataStore.administrators) {
                     if (!current.getId().equals(id) && current.getUsername().equalsIgnoreCase(cleanUsername)) {
@@ -176,9 +198,16 @@ public final class ManageAdministratorsPage implements Page {
                 }
                 Administrator updated = new Administrator(id, cleanName, cleanUsername);
                 if (existing == null) DataStore.addAdministrator(updated);
-                else DataStore.updateAdministrator(updated);
+                else {
+                    DataStore.updateAdministrator(updated);
+                    academy.login.AuthService.renamed(id, cleanName);   // keep their own password after a name change
+                }
                 dialog.dispose();
                 refresh();
+                UI.info(root, existing == null
+                        ? "Administrator " + cleanName + " (" + id + ") added.\nThey can log in with username \"" + cleanUsername
+                          + "\" and the initial password " + academy.login.AuthService.initialPasswordOf(academy.login.Role.ADMINISTRATOR) + "."
+                        : "Administrator " + cleanName + " (" + id + ") updated.");
             } catch (IllegalArgumentException ex) {
                 UI.error(dialog, "Could not save administrator: " + ex.getMessage());
             }

@@ -16,8 +16,6 @@ import academy.common.UI;
 import academy.data.DataStore;
 import academy.data.Format;
 import academy.model.Administrator;
-import academy.model.Booking;
-import academy.model.Payment;
 
 /** Manager dashboard with administrator, staff, registration and revenue totals. */
 public final class OverviewPage implements Page {
@@ -57,20 +55,9 @@ public final class OverviewPage implements Page {
         List<Administrator> all = new java.util.ArrayList<>(DataStore.administrators);
         totalAdministrators.setText(String.valueOf(all.size()));
         totalStaff.setText(String.valueOf(all.size() + DataStore.instructors.size() + DataStore.staff.size()));
-        int registrations = 0;
-        double revenue = 0;
-        for (DataStore.RevenueRecord record : DataStore.monthlyRevenue) {
-            registrations += record.getRegistrations();
-            revenue += record.getRevenue();
-        }
-        for (Booking booking : DataStore.bookings) {
-            if (!"Booked".equalsIgnoreCase(booking.getStatus())
-                    || hasReportMonth(java.time.YearMonth.from(booking.getSessionDate()))) continue;
-            registrations++;
-        }
-        for (Payment payment : DataStore.payments) {
-            if (!hasReportMonth(payment.getMonth())) revenue += payment.getAmount();
-        }
+        // real bookings/payments for months the system was used, stored history for older months
+        int registrations = RevenueData.totalRegistrations();
+        double revenue = RevenueData.totalRevenue();
         totalRegistrations.setText(String.valueOf(registrations));
         totalRevenue.setText(Format.rm(revenue));
 
@@ -81,10 +68,4 @@ public final class OverviewPage implements Page {
         }
     }
 
-    private boolean hasReportMonth(java.time.YearMonth month) {
-        for (DataStore.RevenueRecord record : DataStore.monthlyRevenue) {
-            if (record.getMonth().equals(month)) return true;
-        }
-        return false;
-    }
 }
