@@ -418,11 +418,11 @@ public final class UI {
 
     /** Simple info / error / confirm popups. */
     public static void info(Component parent, String msg) {
-        JOptionPane.showMessageDialog(parent, msg, "Self Defence Academy", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(parent, msg, Brand.SHORT_NAME, JOptionPane.INFORMATION_MESSAGE);
     }
 
     public static void error(Component parent, String msg) {
-        JOptionPane.showMessageDialog(parent, msg, "Self Defence Academy", JOptionPane.WARNING_MESSAGE);
+        JOptionPane.showMessageDialog(parent, msg, Brand.SHORT_NAME, JOptionPane.WARNING_MESSAGE);
     }
 
     public static boolean confirm(Component parent, String msg) {

@@ -21,7 +21,7 @@ public final class InfoPages {
     public static final String TERMS = "Terms & Conditions";
     public static final String[] ALL = { ABOUT, HELP, PRIVACY, TERMS };
 
-    private static final String CONTACT_EMAIL = "support@selfdefenceacademy.com.my";
+    private static final String CONTACT_EMAIL = "support@ironshield-academy.com.my";
     private static final String CONTACT_PHONE = "+60 3-8996 1000";
     private static final String UPDATED = "December 2026";
 
@@ -96,8 +96,8 @@ public final class InfoPages {
     }
 
     private static String about() {
-        return "<h2>About Self Defence Academy</h2>"
-                + "<p>Self Defence Academy is a martial arts and personal safety training centre. We help people of all ages and "
+        return "<h2>About " + Brand.NAME + "</h2>"
+                + "<p><b>" + Brand.NAME + "</b> is a martial arts and personal safety training centre. We help people of all ages and "
                 + "fitness levels build confidence, discipline and practical self-defence skills in a safe, supportive environment.</p>"
 
                 + "<h3>Our Mission</h3>"
@@ -120,13 +120,17 @@ public final class InfoPages {
                 + "<li>Clean, well-maintained training rooms and equipment</li>"
                 + "<li>Attendance tracking and monthly progress statistics</li></ul>"
 
+                + "<h3>Our Name and Logo</h3>"
+                + "<p><b>IronShield</b> stands for strength and protection. Our logo shows a strong man flexing, with a shield on "
+                + "his chest - the strength, confidence and protection every student builds with us.</p>"
+
                 + "<h3>About This System</h3>"
                 + "<p>The Self Defence Academy Management System (SDAMS) lets managers, administrators, instructors, students, "
                 + "attendance officers and facilities officers manage classes, bookings, payments, attendance, ratings and "
                 + "facilities in one place.</p>"
 
                 + "<h3>Contact Us</h3>"
-                + "<table><tr><td><b>Address</b></td><td>Self Defence Academy, Technology Park Malaysia, Bukit Jalil, 57000 Kuala Lumpur</td></tr>"
+                + "<table><tr><td><b>Address</b></td><td>" + Brand.NAME + ", Technology Park Malaysia, Bukit Jalil, 57000 Kuala Lumpur</td></tr>"
                 + "<tr><td><b>Phone</b></td><td>" + CONTACT_PHONE + "</td></tr>"
                 + "<tr><td><b>Email</b></td><td>" + CONTACT_EMAIL + "</td></tr>"
                 + "<tr><td><b>Hours</b></td><td>Monday - Friday 9:00 AM - 10:00 PM, Saturday - Sunday 8:00 AM - 6:00 PM</td></tr></table>";
@@ -185,8 +189,8 @@ public final class InfoPages {
     private static String privacy() {
         return "<h2>Privacy Policy</h2>"
                 + "<p class='muted'>Last updated: " + UPDATED + "</p>"
-                + "<p>Self Defence Academy respects your privacy. This policy explains what personal data the Self Defence Academy "
-                + "Management System collects, why, and how it is protected, in line with Malaysia's Personal Data Protection "
+                + "<p>" + Brand.NAME + " respects your privacy. This policy explains what personal data the " + Brand.SYSTEM_NAME + " "
+                + "collects, why, and how it is protected, in line with Malaysia's Personal Data Protection "
                 + "Act 2010 (PDPA).</p>"
 
                 + "<h3>1. Data We Collect</h3>"
@@ -233,7 +237,7 @@ public final class InfoPages {
     private static String terms() {
         return "<h2>Terms &amp; Conditions</h2>"
                 + "<p class='muted'>Last updated: " + UPDATED + "</p>"
-                + "<p>By using the Self Defence Academy Management System and attending our classes, you agree to these terms.</p>"
+                + "<p>By using the " + Brand.SYSTEM_NAME + " and attending our classes, you agree to these terms.</p>"
 
                 + "<h3>1. Accounts</h3>"
                 + "<ul><li>Keep your username and password private. You are responsible for all activity under your account.</li>"
