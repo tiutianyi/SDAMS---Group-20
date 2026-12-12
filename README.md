@@ -35,7 +35,9 @@ only sees the window of their own role.
   New passwords need at least 8 characters with a letter and a number.
 - Changed passwords are saved only as salted PBKDF2 hashes in `data/accounts.txt`.
 - After 5 wrong passwords the account is locked for 60 seconds. Deleted users can no longer log in.
-- The Manager can reset an administrator's password (Manage Administrators > Reset Password).
+- Forgotten passwords: the Manager resets administrators (Manage Administrators > Reset Password), and the
+  Administrator resets students and staff (Manage Students / Manage Staff > Reset Password).
+- When someone is added, the screen shows their login username and first password.
 
 ## My Profile
 
@@ -64,58 +66,62 @@ src/academy/
 | Page | Functions |
 |---|---|
 | Overview | Summary cards and administrator list |
-| Manage Administrators | Add, view, search, update and delete |
+| Manage Administrators | Add, view, search, update, delete, reset password |
 | Staff Report | View, search, filter by role and name |
-| Revenue Report | Monthly and yearly revenue, registrations and trend chart |
+| Revenue Report | Monthly and yearly revenue (real payments, after refunds), registrations and trend chart |
 
 ### Role 2 - Administrator (`academy.admin`)
 | Page | Functions |
 |---|---|
-| Overview | Dashboard totals for staff, students, classes and revenue; recent payments |
-| Manage Staff | Add, view, search, update and delete instructors, facilities officers and attendance officers |
-| Manage Students | Add, view, search, update and delete students |
-| Payment Records | View and search payment records, filter by student, and see the filtered total |
+| Overview | People in each role, classes, payments this month and in total, recent payments with status |
+| Manage Staff | Add, view, search, filter by role, update, delete and reset password for instructors and officers |
+| Manage Students | Add, view, search, update, delete and reset password |
+| Payment Records | Search, filter by student and status (Paid / Refunded / Refund / No Refund), view details and receipt pictures |
 
-Deleting a student also removes their linked bookings, attendance, payments, ratings and class enrolments.
+Deleting a student removes their login, bookings, attendance, ratings and enrolments, but **keeps their payment
+records** so revenue stays correct (shown as "NAME (deleted)"). Their ID is never given to a new student.
 An instructor with linked classes or ratings cannot be deleted until those records are reassigned or removed.
-
-### Object-oriented design
-- `AdministratorFrame` inherits the shared window layout from `AppFrame`.
-- Role screens implement the `Page` interface; `AppFrame` uses the common interface to display and refresh different page objects.
-- Student, instructor, staff and payment data are represented by model classes with private fields and public accessors.
 
 ### Role 3 - Student (`academy.student`)
 | Page | Functions |
 |---|---|
 | Overview | Upcoming classes, totals, recent payments |
-| Book Classes | Book, View, Search, Reschedule, Cancel |
-| Manage Payment | Add, Search, View (receipt) |
-| Instructor Rating | Add, View |
+| Book Classes | Search and filter sessions, pay and book (pay per session, receipt upload). **My Bookings** tab: view, reschedule / change class (same or lower price), cancel (non-refundable) |
+| Manage Payment | Search and filter payments and refunds, view receipts |
+| Instructor Rating | Rate instructors of classes you attended (once per session), view ratings |
+| Monthly Statistics | Classes attended, late, absent, attendance rate and amount spent per month, with a chart |
+
+If an instructor cancels a session, the students who booked it are refunded automatically.
 
 ### Role 4 - Instructor (`academy.instructor`)
 | Page | Functions |
 |---|---|
-| Overview | Summary cards, my classes, total students, upcoming sessions, average rating |
-| Manage Class Schedule | View recurring class schedules in Calendar / List view, Search classes, Filter by style and status, Add, View, Edit and Delete classes, manage individual session cancellations |
-| Issue Facility Problem | Report facility problems, View and Search submitted reports, Edit report details |
-| View Instructor Rating | View, Search |
+| Overview | Summary cards, today's classes, upcoming classes (next 30 days), latest ratings |
+| Manage Class Schedule | Calendar / List view, search and filter, add, view, edit and delete classes (dropdowns for time, duration, style and venue), cancel / restore single sessions with a reason (students refunded), see **who booked** each session and their attendance |
+| Issue Facility Problem | Report problems, view and search reports, edit while still Pending, archive |
+| View Ratings | Search, filter by class, period and stars, rating breakdown |
 
-### Role 5 - Facilities Officer ('academy.facilities')
+### Role 5 - Facilities Officer (`academy.facilities`)
 | Page | Functions |
 |---|---|
-| Overview | Equipment Items, totals, facility problems, recent equipment |
-| Equipment Inventory | Add, view, search, update, delete |
-| Facility Problems | View, search, update |
-| Equipment Stock Report | View, search |
+| Overview | Equipment, low stock, damaged, pending / in-progress problems, "Needs Attention" list |
+| Equipment Inventory | Add, view, search, update, delete (low stock and damaged items highlighted) |
+| Facility Problems | View, search, filter by status and report type, update status |
+| Equipment Stock Reports | View, search, filter by category / condition / location / low stock, summary by category, print, export CSV |
 
 ### Role 6 - Attendance Officer (`academy.attendance`)
 | Page | Functions |
 |---|---|
-| Overview | Summary cards, class list, recent attendance |
-| Manage Students | **Add student** (auto ID, enrol in classes), View, Search |
-| Manage Attendance | Add, View, Search, Update - Present / Absent / Late |
-| Attendance Records | View, Search, Filter by Student / Class / Instructor / Discipline / Date |
-| Attendance Report | View, Search, Total Classes Attended / Absent / Late, Filter by Student / Class, Print |
+| Overview | Summary cards, today's classes, sessions still missing attendance, class list, recent attendance |
+| Manage Students | **Add student** (auto ID, enrol in classes), update, view, search |
+| Manage Attendance | Add, view, search, update - Present / Absent / Late. Only students who **booked** that session are listed |
+| Attendance Records | View, search, filter by student / class / instructor / discipline / date / status |
+| Attendance Report | View, search, filter by student / class / month, totals, below-75% warning, print, export CSV |
+
+### Object-oriented design
+- Every role window (`ManagerFrame`, `AdministratorFrame`, `StudentFrame` ...) inherits the shared layout from `AppFrame`.
+- Role screens implement the `Page` interface; `AppFrame` uses the common interface to display and refresh different page objects.
+- Student, instructor, staff and payment data are represented by model classes with private fields and public accessors.
 
 ## Adding another role
 Create a new package, make a class that `extends AppFrame` and add your pages with `addPage(...)`.
@@ -124,5 +130,6 @@ and to `LoginFrame.openRoleWindow(...)`.
 
 ## Reset the data
 Close the program and delete every `.txt` file in the `data` folder **except `equipment.txt`**
-(and the `receipts` and `profile_pictures` folders). Sample data is created again on the next run.
+(and the `receipts` and `profile_pictures` folders). Sample data (including sample facility problems)
+is created again on the next run.
 Deleting `accounts.txt` resets every password back to the initial password.
