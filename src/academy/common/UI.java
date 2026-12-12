@@ -115,6 +115,8 @@ public final class UI {
         };
         c.setFont(Theme.font(13));
         c.setBackground(Theme.WHITE);
+        // draw our own border (same as text fields): the Windows border loses its right edge at 125% / 150% scaling
+        c.setBorder(BorderFactory.createLineBorder(Theme.BLUE_GRAY, 1, true));
         c.setPreferredSize(new Dimension(170, 34));
         return c;
     }
