@@ -103,7 +103,7 @@ public class FacilityProblemsPage implements Page {
                 p.getReportedBy()
             ).toLowerCase();
 
-            if (text.contains(query)) {
+            if (!p.isDeleted() && text.contains(query)) {
                 addTableRow(p);
             }
         }

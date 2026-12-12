@@ -1,3 +1,4 @@
+
 package academy.model;
 
 public class FacilityProblem {
@@ -9,6 +10,10 @@ public class FacilityProblem {
     private String dateReported;
     private String status;
 
+    // Soft Delete / Archive fields
+    private boolean deleted;
+    private String deletedDate;
+
     public FacilityProblem(String problemId, String description,
                            String location, String reportedBy,
                            String dateReported, String status) {
@@ -19,6 +24,10 @@ public class FacilityProblem {
         this.reportedBy = reportedBy;
         this.dateReported = dateReported;
         this.status = status;
+
+        // Default values for new reports
+        this.deleted = false;
+        this.deletedDate = null;
     }
 
     public String getProblemId() {
@@ -45,6 +54,14 @@ public class FacilityProblem {
         return status;
     }
 
+    public boolean isDeleted() {
+        return deleted;
+    }
+
+    public String getDeletedDate() {
+        return deletedDate;
+    }
+
     public void setDescription(String description) {
         this.description = description;
     }
@@ -55,6 +72,15 @@ public class FacilityProblem {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    // Archive a facility problem
+    public void setDeleted(boolean deleted) {
+        this.deleted = deleted;
+    }
+
+    public void setDeletedDate(String deletedDate) {
+        this.deletedDate = deletedDate;
     }
 
     @Override

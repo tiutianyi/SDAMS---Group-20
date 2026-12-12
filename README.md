@@ -15,7 +15,7 @@ Needs Java 11 or newer.
 
 ## Folders (one package per role)
 
-```
+```text
 src/academy/
 ├── Main.java            role selection window (start here)
 ├── admin/               Role 2 - Administrator
@@ -25,7 +25,8 @@ src/academy/
 ├── manager/             Role 1 - Manager
 ├── facilities/          Role 5 - Facilities Officer
 ├── attendance/          Role 6 - Attendance Officer
-└── student/             Role 3 - Student
+├── student/             Role 3 - Student
+└── instructor/          Role 4 - Instructor
 ```
 
 ### Role 1 - Manager (`academy.manager`)
@@ -52,15 +53,6 @@ An instructor with linked classes or ratings cannot be deleted until those recor
 - Role screens implement the `Page` interface; `AppFrame` uses the common interface to display and refresh different page objects.
 - Student, instructor, staff and payment data are represented by model classes with private fields and public accessors.
 
-### Role 6 - Attendance Officer (`academy.attendance`)
-| Page | Functions |
-|---|---|
-| Overview | Summary cards, class list, recent attendance |
-| Manage Students | **Add student** (auto ID, enrol in classes), View, Search |
-| Manage Attendance | Add, View, Search, Update - Present / Absent / Late |
-| Attendance Records | View, Search, Filter by Student / Class / Instructor / Discipline / Date |
-| Attendance Report | View, Search, Total Classes Attended / Absent / Late, Filter by Student / Class, Print |
-
 ### Role 3 - Student (`academy.student`)
 | Page | Functions |
 |---|---|
@@ -69,13 +61,30 @@ An instructor with linked classes or ratings cannot be deleted until those recor
 | Manage Payment | Add, Search, View (receipt) |
 | Instructor Rating | Add, View |
 
-### Role 5 - Facilities Officer (`academy.facilities`)
+### Role 4 - Instructor (`academy.instructor`)
+| Page | Functions |
+|---|---|
+| Overview | Summary cards, my classes, total students, upcoming sessions, average rating |
+| Manage Class Schedule | View recurring class schedules in Calendar / List view, Search classes, Filter by style and status, Add, View, Edit and Delete classes, manage individual session cancellations |
+| Issue Facility Problem | Report facility problems, View and Search submitted reports, Edit report details |
+| View Instructor Rating | View, Search |
+
+### Role 5 - Facilities Officer ('academy.facilities')
 | Page | Functions |
 |---|---|
 | Overview | Equipment Items, totals, facility problems, recent equipment |
 | Equipment Inventory | Add, view, search, update, delete |
 | Facility Problems | View, search, update |
 | Equipment Stock Report | View, search |
+
+### Role 6 - Attendance Officer (`academy.attendance`)
+| Page | Functions |
+|---|---|
+| Overview | Summary cards, class list, recent attendance |
+| Manage Students | **Add student** (auto ID, enrol in classes), View, Search |
+| Manage Attendance | Add, View, Search, Update - Present / Absent / Late |
+| Attendance Records | View, Search, Filter by Student / Class / Instructor / Discipline / Date |
+| Attendance Report | View, Search, Total Classes Attended / Absent / Late, Filter by Student / Class, Print |
 
 ## Adding another role
 Create a new package (e.g. `academy.instructor`), make a class that `extends AppFrame`,
