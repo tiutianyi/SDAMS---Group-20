@@ -68,7 +68,10 @@ public abstract class AppFrame extends JFrame {
         left.add(logo);
         left.add(name);
 
-        JLabel role = new JLabel(roleName);
+        // show who is logged in, e.g. "Attendance Officer  |  Logged in as O001"
+        academy.login.UserAccount user = academy.login.AuthService.currentUser();
+        JLabel role = new JLabel(user == null ? roleName
+                : roleName + "   |   Logged in as " + user.getLinkedId());
         role.setFont(Theme.font(13));
         role.setForeground(Theme.GRAY);
 
@@ -104,9 +107,8 @@ public abstract class AppFrame extends JFrame {
         JPanel f = new JPanel(new GridLayout(2, 1));
         f.setBackground(Theme.DARKER_BLUE);
         f.setBorder(new EmptyBorder(8, 20, 8, 20));
-        JLabel links = new JLabel("About Us  |  Help & Support  |  Privacy Policy  |  Terms & Conditions", SwingConstants.RIGHT);
-        links.setFont(Theme.font(12));
-        links.setForeground(Theme.WHITE);
+        // clickable links: About Us | Help & Support | Privacy Policy | Terms & Conditions
+        JPanel links = InfoPages.linkRow(Theme.WHITE, 12, FlowLayout.RIGHT);
         JLabel copy = new JLabel("\u00A9 2026 Self Defence Academy. All Rights Reserved", SwingConstants.RIGHT);
         copy.setFont(Theme.font(10));
         copy.setForeground(Theme.BLUE_GRAY);
@@ -143,6 +145,7 @@ public abstract class AppFrame extends JFrame {
     protected void onLogout() {
         if (UI.confirm(this, "Are you sure you want to log out?")) {
             dispose();
+            academy.login.AuthService.logout();
             academy.Main.showLauncher();
         }
     }
