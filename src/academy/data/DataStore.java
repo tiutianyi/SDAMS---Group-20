@@ -54,24 +54,14 @@ public final class DataStore {
                 }
             }
         }
-        
         for (String[] f : read("facility_problems.txt")) {
-            if (f.length >= 6) {
-                FacilityProblem problem = new FacilityProblem(
+            if (f.length == 6) {
+                facilityProblems.add(new FacilityProblem(
                     f[0], f[1], f[2],
                     f[3], f[4], f[5]
-                );
-
-                // Read archive information if available
-                if (f.length >= 8) {
-                    problem.setDeleted(Boolean.parseBoolean(f[6]));
-                    problem.setDeletedDate(f[7].isEmpty() ? null : f[7]);
-                }
-
-                facilityProblems.add(problem);
+                ));
             }
         }
-
         if (!Files.exists(DATA_DIR.resolve("students.txt"))) {
             Seed.create();
             Seed.createAdministrators();
@@ -98,9 +88,12 @@ public final class DataStore {
             attendance.add(new AttendanceRecord(f[0], f[1], f[2], LocalDate.parse(f[3]), f[4], f[5]));
         for (String[] f : read("bookings.txt"))
             bookings.add(new Booking(f[0], f[1], f[2], LocalDate.parse(f[3]), f[4], LocalDate.parse(f[5])));
-        for (String[] f : read("payments.txt"))
-            payments.add(new Payment(f[0], f[1], f[2], YearMonth.parse(f[3]), Double.parseDouble(f[4]),
-                    f[5], LocalDate.parse(f[6]), f[7], f.length > 8 ? f[8] : "", f.length > 9 ? f[9] : Payment.PAID));
+        for (String[] f : read("payments.txt")) {
+            Payment pay = new Payment(f[0], f[1], f[2], YearMonth.parse(f[3]), Double.parseDouble(f[4]),
+                    f[5], LocalDate.parse(f[6]), f[7], f.length > 8 ? f[8] : "", f.length > 9 ? f[9] : Payment.PAID);
+            if (f.length > 10) pay.setReceiptFile(f[10]);
+            payments.add(pay);
+        }
         for (String[] f : read("ratings.txt"))
             ratings.add(new Rating(f[0], f[1], f[2], f[3], Integer.parseInt(f[4]), f[5], LocalDate.parse(f[6])));
         loadManagerData();
@@ -155,7 +148,7 @@ public final class DataStore {
     public static void savePayments() {
         write("payments.txt", payments.stream().map(p -> line(p.getId(), p.getStudentId(), p.getClassId(),
                 p.getMonth().toString(), String.valueOf(p.getAmount()), p.getMethod(), p.getDate().toString(),
-                p.getReference(), p.getBookingId(), p.getStatus())).collect(Collectors.toList()));
+                p.getReference(), p.getBookingId(), p.getStatus(), p.getReceiptFile())).collect(Collectors.toList()));
     }
 
     public static void saveRatings() {
@@ -209,7 +202,6 @@ public final class DataStore {
                 .collect(Collectors.toList()));
     }
 
-    
     public static void saveFacilityProblems() {
         write("facility_problems.txt", facilityProblems.stream()
                 .map(p -> line(
@@ -218,9 +210,7 @@ public final class DataStore {
                     p.getLocation(),
                     p.getReportedBy(),
                     p.getDateReported(),
-                    p.getStatus(),
-                    String.valueOf(p.isDeleted()),
-                    p.getDeletedDate() == null ? "" : p.getDeletedDate()
+                    p.getStatus()
                 ))
                 .collect(Collectors.toList()));
     }
@@ -357,37 +347,17 @@ public final class DataStore {
         );
     }
 
-    public static void updateFacilityProblemStatus(
-            String problemId, String newStatus) {
-
-        for (FacilityProblem problem : facilityProblems) {
-            if (problem.getProblemId().equals(problemId)) {
-                problem.setStatus(newStatus);
-                saveFacilityProblems();
-                return;
+        public static void updateFacilityProblemStatus(String problemId, String status) {
+            for (FacilityProblem problem : facilityProblems) {
+                if (problem.getProblemId().equals(problemId)) {
+                    problem.setStatus(status);
+                    saveFacilityProblems();
+                    return;
+                }
             }
-        }
 
-        throw new IllegalArgumentException(
-                "Facility problem not found: " + problemId
-        );
-    }
-
-        
-    public static void archiveFacilityProblem(String problemId) {
-        for (FacilityProblem problem : facilityProblems) {
-            if (problem.getProblemId().equals(problemId)) {
-
-                problem.setDeleted(true);
-                problem.setDeletedDate(LocalDate.now().toString());
-
-                saveFacilityProblems();
-                return;
-            }
-        }
-
-        throw new IllegalArgumentException(
-                "Facility problem not found: " + problemId
+            throw new IllegalArgumentException(
+                    "Facility problem not found: " + problemId
         );
     }
 

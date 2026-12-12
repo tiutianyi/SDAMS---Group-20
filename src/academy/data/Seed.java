@@ -48,10 +48,10 @@ final class Seed {
                 days(DayOfWeek.SUNDAY), LocalTime.of(9, 0), 90, 8, 25, "Studio 1",
                 Arrays.asList("S001", "S003", "S005")));
 
-        /* ---------- attendance for the last 3 weeks ---------- */
+        /* ---------- attendance for the last 4 months (so monthly statistics have history) ---------- */
         String[] pattern = { "Present", "Present", "Present", "Late", "Present", "Absent", "Present" };
         int n = 1, k = 0;
-        for (Session s : sessionsBetween(today.minusDays(21), today.minusDays(1))) {
+        for (Session s : sessionsBetween(today.minusDays(120), today.minusDays(1))) {
             for (String sid : s.getClassInfo().getStudentIds()) {
                 attendance.add(new AttendanceRecord(String.format("A%04d", n++), s.getClassInfo().getId(), sid,
                         s.getDate(), pattern[k++ % pattern.length], ""));
