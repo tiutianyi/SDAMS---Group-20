@@ -173,7 +173,7 @@ public class PaymentPage implements Page {
         boolean refund = first.isRefundRecord();
         double sum = items.stream().mapToDouble(Payment::getAmount).sum();
 
-        JLabel head = UI.subtitle("Self Defence Academy - " + (refund ? "Refund Note" : "Official Receipt"));
+        JLabel head = UI.subtitle(academy.common.Brand.NAME + " - " + (refund ? "Refund Note" : "Official Receipt"));
         JLabel amt = new JLabel(Format.rm(sum));
         amt.setFont(Theme.bold(26));
         amt.setForeground(Theme.DARKER_BLUE);
