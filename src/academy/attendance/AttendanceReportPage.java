@@ -58,7 +58,7 @@ public class AttendanceReportPage implements Page {
         JButton print = UI.button("Print Report");
         print.addActionListener(e -> {
             try {
-                table.print(JTable.PrintMode.FIT_WIDTH, new MessageFormat("Self Defence Academy - Attendance Report"),
+                table.print(JTable.PrintMode.FIT_WIDTH, new MessageFormat(academy.common.Brand.NAME + " - Attendance Report"),
                         new MessageFormat("Page {0}"));
             } catch (PrinterException ex) {
                 UI.error(table, "Could not print: " + ex.getMessage());
