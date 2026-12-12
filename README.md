@@ -13,11 +13,32 @@ and run `academy.Main`.
 
 Needs Java 11 or newer.
 
+## Login
+
+The program starts with a login screen. The role is worked out from the username, and each user
+only sees the window of their own role.
+
+| Role | Username | Initial password |
+|---|---|---|
+| Manager | `manager` | `Manager@123` |
+| Administrator | username (e.g. `jordan.lee`) or ID (e.g. `ADM001`) | `Admin@123` |
+| Instructor | instructor ID (e.g. `I001`) | `Instructor@123` |
+| Student | student ID (e.g. `S001`) | `Student@123` |
+| Attendance Officer | `O001` | `Officer@123` |
+| Facilities Officer | `F001` | `Facility@123` |
+
+- New users added by the Manager, Administrator or Attendance Officer can log in straight away with their role's initial password.
+- Users are asked to change the initial password after logging in (**Change Password** on the login screen).
+  New passwords need at least 8 characters with a letter and a number.
+- Changed passwords are saved only as salted PBKDF2 hashes in `data/accounts.txt`.
+- After 5 wrong passwords the account is locked for 60 seconds. Deleted users can no longer log in.
+
 ## Folders (one package per role)
 
 ```text
 src/academy/
-├── Main.java            role selection window (start here)
+├── Main.java            start here: loads data and shows the login screen
+├── login/               login screen, passwords and role-based access
 ├── admin/               Role 2 - Administrator
 ├── common/              shared design: colours, buttons, tables, window layout
 ├── model/               Student, ClassInfo, AttendanceRecord, Booking, Payment, Rating ...
@@ -87,8 +108,11 @@ An instructor with linked classes or ratings cannot be deleted until those recor
 | Attendance Report | View, Search, Total Classes Attended / Absent / Late, Filter by Student / Class, Print |
 
 ## Adding another role
-Create a new package (e.g. `academy.instructor`), make a class that `extends AppFrame`,
-add your pages with `addPage(...)`, and add a button for it in `Main.showLauncher()`.
+Create a new package, make a class that `extends AppFrame` and add your pages with `addPage(...)`.
+Then add the role to `login/Role.java` (with its initial password), to `AuthService.findUser(...)`
+and to `LoginFrame.openRoleWindow(...)`.
 
 ## Reset the data
-Close the program and delete the `data` folder. Sample data is created again on the next run.
+Close the program and delete every `.txt` file in the `data` folder **except `equipment.txt`**
+(and the `receipts` folder). Sample data is created again on the next run. Deleting `accounts.txt`
+resets every password back to the initial password.
