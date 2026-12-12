@@ -1,5 +1,8 @@
 # Self Defence Academy Management System (Java Swing)
 
+**IronShield Self Defence Academy** - the academy name and logo (a strong man with a shield on his chest) are set in
+`src/academy/common/Brand.java` (change them there to rebrand every window).
+
 Desktop app built with Java Swing. No extra libraries or database needed: data is saved as
 text files in the `data` folder, which is created with sample data the first time you run it.
 
@@ -32,6 +35,13 @@ only sees the window of their own role.
   New passwords need at least 8 characters with a letter and a number.
 - Changed passwords are saved only as salted PBKDF2 hashes in `data/accounts.txt`.
 - After 5 wrong passwords the account is locked for 60 seconds. Deleted users can no longer log in.
+- The Manager can reset an administrator's password (Manage Administrators > Reset Password).
+
+## My Profile
+
+Every role has **Profile** in the sidebar (or click your picture in the top-right corner):
+upload or remove a profile picture (JPG / PNG / GIF / BMP, max 5 MB, cropped to a square),
+see your account details and change your password. Pictures are saved in `data/profile_pictures/`.
 
 ## Folders (one package per role)
 
@@ -114,5 +124,5 @@ and to `LoginFrame.openRoleWindow(...)`.
 
 ## Reset the data
 Close the program and delete every `.txt` file in the `data` folder **except `equipment.txt`**
-(and the `receipts` folder). Sample data is created again on the next run. Deleting `accounts.txt`
-resets every password back to the initial password.
+(and the `receipts` and `profile_pictures` folders). Sample data is created again on the next run.
+Deleting `accounts.txt` resets every password back to the initial password.
