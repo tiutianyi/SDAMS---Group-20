@@ -1,0 +1,102 @@
+package academy.student;
+
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.List;
+
+import academy.data.DataStore;
+import academy.model.Booking;
+import academy.model.ClassInfo;
+import academy.model.Payment;
+import academy.model.Session;
+
+/**
+ * Pay-per-session rules for students.
+ *
+ *  - Every class session costs the class's session fee.
+ *  - A student must PAY to book: paying creates the booking and the payment together.
+ *  - One payment can cover several sessions (they share one reference number).
+ *  - Cancelling a paid booking refunds it: the payment becomes "Refunded" and a
+ *    negative "Refund" record is added so revenue totals stay correct.
+ */
+public final class Billing {
+
+    private Billing() { }
+
+    public static double priceOf(Booking b) {
+        ClassInfo c = DataStore.classInfo(b.getClassId());
+        return c == null ? 0 : c.getSessionFee();
+    }
+
+    /** The payment made for a booking (Paid or Refunded), or null if there is none. */
+    public static Payment paymentOf(Booking b) {
+        return DataStore.payments.stream()
+                .filter(p -> b.getId().equals(p.getBookingId()) && !p.isRefundRecord())
+                .findFirst().orElse(null);
+    }
+
+    /** "Paid", "Refunded", or "-" when there is no payment (e.g. old data). */
+    public static String paymentStatus(Booking b) {
+        Payment p = paymentOf(b);
+        return p == null ? "-" : p.getStatus();
+    }
+
+    /** A session can only be booked (or rescheduled to) before it starts. */
+    public static boolean hasStarted(Session s) {
+        return !java.time.LocalDateTime.of(s.getDate(), s.getClassInfo().getTime()).isAfter(java.time.LocalDateTime.now());
+    }
+
+    /** True if the student already has an active booking for this class on this date. */
+    public static boolean alreadyBooked(String studentId, String classId, LocalDate date) {
+        return DataStore.bookings.stream().anyMatch(b -> b.getStudentId().equals(studentId)
+                && b.getClassId().equals(classId) && b.getSessionDate().equals(date) && "Booked".equals(b.getStatus()));
+    }
+
+    /**
+     * Pays for the chosen sessions and books them, in one transaction.
+     * @return the reference number shared by all the new payments
+     */
+    public static String payAndBook(String studentId, List<Session> sessions, String method) {
+        String reference = null;
+        for (Session s : sessions) {
+            ClassInfo c = s.getClassInfo();
+            if (alreadyBooked(studentId, c.getId(), s.getDate())) continue;
+
+            String bookingId = DataStore.nextBookingId();
+            DataStore.bookings.add(new Booking(bookingId, studentId, c.getId(), s.getDate(), "Booked", LocalDate.now()));
+
+            String payId = DataStore.nextPaymentId();
+            if (reference == null) reference = DataStore.paymentReference(YearMonth.now(), payId);
+            DataStore.payments.add(new Payment(payId, studentId, c.getId(), YearMonth.from(s.getDate()), c.getSessionFee(),
+                    method, LocalDate.now(), reference, bookingId, Payment.PAID));
+        }
+        DataStore.saveBookings();
+        DataStore.savePayments();
+        return reference;
+    }
+
+    /**
+     * Cancels a booking. If it was paid, the payment is refunded.
+     * @return the refunded amount (0 if there was nothing to refund)
+     */
+    public static double cancel(Booking b) {
+        b.setStatus("Cancelled");
+        DataStore.saveBookings();
+        Payment p = paymentOf(b);
+        if (p == null || !Payment.PAID.equals(p.getStatus())) return 0;
+
+        p.setStatus(Payment.REFUNDED);
+        String id = DataStore.nextPaymentId();
+        DataStore.payments.add(new Payment(id, p.getStudentId(), p.getClassId(), p.getMonth(), -p.getAmount(),
+                Payment.REFUND, LocalDate.now(), DataStore.paymentReference(YearMonth.now(), id),
+                b.getId(), Payment.REFUND));
+        DataStore.savePayments();
+        return p.getAmount();
+    }
+
+    /** Session date of the booking a payment belongs to (null for old payments without a booking). */
+    public static LocalDate sessionDateOf(Payment p) {
+        return DataStore.bookings.stream().filter(b -> b.getId().equals(p.getBookingId()))
+                .map(Booking::getSessionDate).findFirst().orElse(null);
+    }
+}

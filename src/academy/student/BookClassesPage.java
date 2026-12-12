@@ -22,7 +22,7 @@ import academy.model.Session;
 /** Book Classes: Book, View, Search, Reschedule, Cancel. */
 public class BookClassesPage implements Page {
 
-    private static final int BOOK_AHEAD_DAYS = 28;
+    private static final int BOOK_AHEAD_DAYS = PayAndBookDialog.BOOK_AHEAD_DAYS;
 
     private final String studentId;
     private JPanel root;
@@ -30,14 +30,14 @@ public class BookClassesPage implements Page {
     /* available tab */
     private final JTextField aSearch = UI.textField(20);
     private final JComboBox<String> aDiscipline = UI.combo();
-    private final DefaultTableModel aModel = UI.model("Date", "Time", "Class", "Discipline", "Instructor", "Venue", "Seats Left", "Status");
+    private final DefaultTableModel aModel = UI.model("Date", "Time", "Class", "Discipline", "Instructor", "Venue", "Seats Left", "Price", "Status");
     private final JTable aTable = UI.table(aModel);
     private final List<Session> aShown = new ArrayList<>();
 
     /* my bookings tab */
     private final JTextField mSearch = UI.textField(20);
     private final JComboBox<String> mStatus = UI.combo();
-    private final DefaultTableModel mModel = UI.model("Booking ID", "Date", "Time", "Class", "Instructor", "Status");
+    private final DefaultTableModel mModel = UI.model("Booking ID", "Date", "Time", "Class", "Instructor", "Price", "Status", "Payment");
     private final JTable mTable = UI.table(mModel);
     private final List<Booking> mShown = new ArrayList<>();
     private final JTabbedPane tabs = new JTabbedPane();
@@ -50,16 +50,16 @@ public class BookClassesPage implements Page {
         for (String d : DataStore.disciplines()) aDiscipline.addItem(d);
         UI.onChange(aSearch, this::renderAvailable);
         UI.onSelect(aDiscipline, this::renderAvailable);
-        JButton book = UI.button("Book Selected Class");
+        JButton book = UI.button("Pay & Book Selected Class");
         book.addActionListener(e -> bookSelected());
-        aTable.getColumnModel().getColumn(7).setCellRenderer(new UI.BadgeRenderer());
-        UI.setColumnWidths(aTable, 100, 80, 190, 100, 130, 90, 80, 90);
+        aTable.getColumnModel().getColumn(8).setCellRenderer(new UI.BadgeRenderer());
+        UI.setColumnWidths(aTable, 100, 80, 190, 100, 130, 90, 80, 80, 90);
 
         JPanel aTop = new JPanel(new BorderLayout());
         aTop.setOpaque(false);
         aTop.add(UI.toolbar(UI.field("Search", aSearch), UI.field("Discipline", aDiscipline)), BorderLayout.WEST);
         aTop.add(UI.toolbar(UI.field(" ", book)), BorderLayout.EAST);
-        JPanel available = tabPanel(aTop, aTable, "Showing classes for the next " + BOOK_AHEAD_DAYS + " days.");
+        JPanel available = tabPanel(aTop, aTable, "Showing classes for the next " + BOOK_AHEAD_DAYS + " days. You pay when you book; each session is charged separately.");
 
         /* ----- My bookings tab ----- */
         for (String s : new String[] { "All Status", "Booked", "Completed", "Cancelled" }) mStatus.addItem(s);
@@ -71,7 +71,8 @@ public class BookClassesPage implements Page {
         view.addActionListener(e -> { Booking b = selectedBooking(); if (b != null) viewBooking(b); });
         reschedule.addActionListener(e -> { Booking b = selectedBooking(); if (b != null) reschedule(b); });
         cancel.addActionListener(e -> { Booking b = selectedBooking(); if (b != null) cancel(b); });
-        mTable.getColumnModel().getColumn(5).setCellRenderer(new UI.BadgeRenderer());
+        mTable.getColumnModel().getColumn(6).setCellRenderer(new UI.BadgeRenderer());
+        mTable.getColumnModel().getColumn(7).setCellRenderer(new UI.BadgeRenderer());
 
         JPanel mTop = new JPanel(new BorderLayout());
         mTop.setOpaque(false);
@@ -119,6 +120,7 @@ public class BookClassesPage implements Page {
         aShown.clear();
         LocalDate today = LocalDate.now();
         for (Session s : DataStore.sessionsBetween(today, today.plusDays(BOOK_AHEAD_DAYS))) {
+            if (Billing.hasStarted(s)) continue;          // today's classes that already started are hidden
             ClassInfo c = s.getClassInfo();
             String instructor = DataStore.instructor(c.getInstructorId()).getName();
             if (disc != null && !disc.startsWith("All") && !c.getDiscipline().equals(disc)) continue;
@@ -130,7 +132,7 @@ public class BookClassesPage implements Page {
                     : s.getSeatsLeft() <= 0 ? "Full" : "Open";
             aShown.add(s);
             aModel.addRow(new Object[] { Format.date(s.getDate()), Format.time(c.getTime()), c.getName(), c.getDiscipline(),
-                    instructor, c.getVenue(), s.getSeatsLeft() + " / " + c.getCapacity(), status });
+                    instructor, c.getVenue(), s.getSeatsLeft() + " / " + c.getCapacity(), Format.rm(c.getSessionFee()), status });
         }
     }
 
@@ -142,23 +144,12 @@ public class BookClassesPage implements Page {
         if (myActiveBooking(c.getId(), s.getDate()) != null) { UI.error(root, "You already booked this class."); return; }
         if (s.getSeatsLeft() <= 0) { UI.error(root, "Sorry, this class is full."); return; }
 
-        JPanel body = UI.details("Class", c.getName(), "Discipline", c.getDiscipline(),
-                "Instructor", DataStore.instructor(c.getInstructorId()).getName(),
-                "Date", Format.date(s.getDate()), "Time", Format.time(c.getTime()) + " (" + c.getDurationMinutes() + " min)",
-                "Venue", c.getVenue(), "Seats Left", String.valueOf(s.getSeatsLeft()));
-        JButton no = UI.button("Cancel", UI.Kind.SECONDARY);
-        JButton yes = UI.button("Confirm Booking");
-        JDialog d = UI.dialog(root, "Confirm Booking", body, no, yes);
-        no.addActionListener(e -> d.dispose());
-        yes.addActionListener(e -> {
-            String id = DataStore.nextBookingId();
-            DataStore.bookings.add(new Booking(id, studentId, c.getId(), s.getDate(), "Booked", LocalDate.now()));
-            DataStore.saveBookings();
-            d.dispose();
+        // payment is required: the booking is only created after paying
+        String ref = PayAndBookDialog.open(root, studentId, s);
+        if (ref != null) {
             refresh();
-            UI.info(root, "Booked " + c.getName() + " on " + Format.date(s.getDate()) + ".\nBooking ID: " + id);
-        });
-        d.setVisible(true);
+            PaymentPage.showReceipt(root, ref);
+        }
     }
 
     /* =============== My bookings =============== */
@@ -178,7 +169,7 @@ public class BookClassesPage implements Page {
             if (!q.isEmpty() && !text.contains(q)) continue;
             mShown.add(b);
             mModel.addRow(new Object[] { b.getId(), Format.date(b.getSessionDate()), Format.time(c.getTime()),
-                    c.getName(), instructor, b.getDisplayStatus() });
+                    c.getName(), instructor, Format.rm(c.getSessionFee()), b.getDisplayStatus(), Billing.paymentStatus(b) });
         }
     }
 
@@ -194,7 +185,9 @@ public class BookClassesPage implements Page {
                 "Discipline", c.getDiscipline(), "Instructor", DataStore.instructor(c.getInstructorId()).getName(),
                 "Date", Format.date(b.getSessionDate()),
                 "Time", Format.time(c.getTime()) + " (" + c.getDurationMinutes() + " min)",
-                "Venue", c.getVenue(), "Booked On", Format.date(b.getBookedOn()));
+                "Venue", c.getVenue(), "Booked On", Format.date(b.getBookedOn()),
+                "Price", Format.rm(Billing.priceOf(b)), "Payment", Billing.paymentStatus(b),
+                "Payment Ref", Billing.paymentOf(b) == null ? "-" : Billing.paymentOf(b).getReference());
         JButton close = UI.button("Close", UI.Kind.SECONDARY);
         JDialog d = UI.dialog(root, "Booking Details", body, close);
         close.addActionListener(e -> d.dispose());
@@ -203,11 +196,15 @@ public class BookClassesPage implements Page {
 
     private void reschedule(Booking b) {
         if (!b.getDisplayStatus().equals("Booked")) { UI.error(root, "Only upcoming bookings can be rescheduled."); return; }
+        if (Billing.hasStarted(DataStore.session(DataStore.classInfo(b.getClassId()), b.getSessionDate()))) {
+            UI.error(root, "This class has already started, so it can no longer be rescheduled."); return;
+        }
         ClassInfo c = DataStore.classInfo(b.getClassId());
         LocalDate today = LocalDate.now();
 
         // other upcoming dates of the same class with free seats that the student hasn't booked
         List<Session> options = DataStore.sessionsBetween(today, today.plusDays(BOOK_AHEAD_DAYS)).stream()
+                .filter(s -> !Billing.hasStarted(s))
                 .filter(s -> s.getClassInfo().getId().equals(c.getId()) && !s.getDate().equals(b.getSessionDate())
                         && s.getSeatsLeft() > 0 && myActiveBooking(c.getId(), s.getDate()) == null)
                 .collect(Collectors.toList());
@@ -238,12 +235,17 @@ public class BookClassesPage implements Page {
 
     private void cancel(Booking b) {
         if (!b.getDisplayStatus().equals("Booked")) { UI.error(root, "Only upcoming bookings can be cancelled."); return; }
+        if (Billing.hasStarted(DataStore.session(DataStore.classInfo(b.getClassId()), b.getSessionDate()))) {
+            UI.error(root, "This class has already started, so it can no longer be cancelled."); return;
+        }
         String cls = DataStore.className(b.getClassId());
-        if (!UI.confirm(root, "Cancel " + cls + " on " + Format.date(b.getSessionDate())
-                + "?\nYour seat will be released to other students.")) return;
-        b.setStatus("Cancelled");
-        DataStore.saveBookings();
+        boolean paid = "Paid".equals(Billing.paymentStatus(b));
+        if (!UI.confirm(root, "Cancel " + cls + " on " + Format.date(b.getSessionDate()) + "?\n"
+                + (paid ? Format.rm(Billing.priceOf(b)) + " will be refunded to you.\n" : "")
+                + "Your seat will be released to other students.")) return;
+        double refunded = Billing.cancel(b);
         refresh();
-        UI.info(root, "Booking " + b.getId() + " cancelled.");
+        UI.info(root, "Booking " + b.getId() + " cancelled."
+                + (refunded > 0 ? "\nRefund of " + Format.rm(refunded) + " recorded in Manage Payment." : ""));
     }
 }

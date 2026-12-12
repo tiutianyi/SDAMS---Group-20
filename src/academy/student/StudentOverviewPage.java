@@ -23,8 +23,8 @@ public class StudentOverviewPage implements Page {
     private final String studentId;
     private JPanel root;
     private final JLabel cUpcoming, cCompleted, cCancelled, cPaid, cRatings;
-    private final DefaultTableModel upcomingModel = UI.model("Date", "Time", "Class", "Instructor", "Venue", "Status");
-    private final DefaultTableModel payModel = UI.model("Date", "Reference", "Class", "For Month", "Amount");
+    private final DefaultTableModel upcomingModel = UI.model("Date", "Time", "Class", "Instructor", "Venue", "Status", "Payment");
+    private final DefaultTableModel payModel = UI.model("Date", "Reference", "Class", "Session Date", "Amount", "Status");
 
     public StudentOverviewPage(StudentFrame frame, String studentId) {
         this.studentId = studentId;
@@ -38,6 +38,7 @@ public class StudentOverviewPage implements Page {
 
         JTable upcoming = UI.table(upcomingModel);
         upcoming.getColumnModel().getColumn(5).setCellRenderer(new UI.BadgeRenderer());
+        upcoming.getColumnModel().getColumn(6).setCellRenderer(new UI.BadgeRenderer());
         JScrollPane upScroll = UI.scroll(upcoming);
         upScroll.setPreferredSize(new Dimension(800, 210));
         JButton book = UI.button("Book a Class");
@@ -47,7 +48,9 @@ public class StudentOverviewPage implements Page {
         upBody.add(upScroll, BorderLayout.CENTER);
         upBody.add(UI.toolbar(book), BorderLayout.SOUTH);
 
-        JScrollPane payScroll = UI.scroll(UI.table(payModel));
+        JTable payTable = UI.table(payModel);
+        payTable.getColumnModel().getColumn(5).setCellRenderer(new UI.BadgeRenderer());
+        JScrollPane payScroll = UI.scroll(payTable);
         payScroll.setPreferredSize(new Dimension(800, 190));
 
         JPanel content = UI.stack(cards, UI.section("My Upcoming Classes", upBody), UI.section("Recent Payments", payScroll));
@@ -78,12 +81,13 @@ public class StudentOverviewPage implements Page {
         for (Booking b : upcoming) {
             ClassInfo c = DataStore.classInfo(b.getClassId());
             upcomingModel.addRow(new Object[] { Format.date(b.getSessionDate()), Format.time(c.getTime()), c.getName(),
-                    DataStore.instructor(c.getInstructorId()).getName(), c.getVenue(), "Booked" });
+                    DataStore.instructor(c.getInstructorId()).getName(), c.getVenue(), "Booked", Billing.paymentStatus(b) });
         }
 
         payModel.setRowCount(0);
         pays.stream().sorted(Comparator.comparing(Payment::getDate).reversed()).limit(5).forEach(p ->
                 payModel.addRow(new Object[] { Format.date(p.getDate()), p.getReference(), DataStore.className(p.getClassId()),
-                        Format.month(p.getMonth()), Format.rm(p.getAmount()) }));
+                        Billing.sessionDateOf(p) == null ? Format.month(p.getMonth()) : Format.date(Billing.sessionDateOf(p)),
+                        Format.rm(p.getAmount()), p.getStatus() }));
     }
 }

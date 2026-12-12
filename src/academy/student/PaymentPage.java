@@ -4,7 +4,6 @@ import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.time.LocalDate;
-import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -22,53 +21,61 @@ import academy.data.Format;
 import academy.model.ClassInfo;
 import academy.model.Payment;
 
-/** Manage Payment: Add, Search, View. */
+/**
+ * Manage Payment: Add, Search, View.
+ * Students pay per class session: choose unpaid bookings, pay them together, view the receipt.
+ */
 public class PaymentPage implements Page {
 
     private final String studentId;
     private JPanel root;
-    private final JLabel cTotal, cCount, cLast;
-    private final JTextField search = UI.textField(20);
+    private final JLabel cTotal, cSessions, cRefunded, cCount;
+    private final JTextField search = UI.textField(16);
     private final JComboBox<Object> fClass = UI.combo();
-    private final JComboBox<String> fMethod = UI.combo();
-    private final DefaultTableModel model = UI.model("Payment ID", "Date", "Reference", "Class", "For Month", "Method", "Amount", "Status");
+    private final JComboBox<String> fStatus = UI.combo();
+    private final DefaultTableModel model = UI.model("Payment ID", "Date Paid", "Reference", "Class", "Session Date",
+            "Method", "Amount", "Status");
     private final JTable table = UI.table(model);
     private final List<Payment> shown = new ArrayList<>();
 
     public PaymentPage(String studentId) {
         this.studentId = studentId;
 
-        JPanel cards = UI.cardRow(3);
-        cTotal = UI.statCard(cards, "Total Paid", Theme.MAIN_BLUE);
-        cCount = UI.statCard(cards, "Payments Made", Theme.PRESENT);
-        cLast = UI.statCard(cards, "Last Payment", Theme.LATE);
+        JPanel cards = UI.cardRow(4);
+        cTotal = UI.statCard(cards, "Total Paid (after refunds)", Theme.MAIN_BLUE);
+        cSessions = UI.statCard(cards, "Classes Paid", Theme.PRESENT);
+        cRefunded = UI.statCard(cards, "Total Refunded", Theme.ABSENT);
+        cCount = UI.statCard(cards, "Payment Transactions", Theme.LATE);
 
         fClass.addItem("All Classes");
         for (ClassInfo c : DataStore.classes) fClass.addItem(c);
-        fMethod.addItem("All Methods");
-        for (String m : Payment.METHODS) fMethod.addItem(m);
+        for (String s : new String[] { "All Status", Payment.PAID, Payment.REFUNDED, Payment.REFUND }) fStatus.addItem(s);
         UI.onChange(search, this::refresh);
         UI.onSelect(fClass, this::refresh);
-        UI.onSelect(fMethod, this::refresh);
+        UI.onSelect(fStatus, this::refresh);
 
         JButton add = UI.button("+ Add Payment");
         JButton view = UI.button("View Receipt", UI.Kind.SECONDARY);
-        add.addActionListener(e -> openAdd());
+        add.addActionListener(e -> {
+            String ref = PayAndBookDialog.open(root, studentId, null);
+            if (ref != null) { refresh(); showReceipt(root, ref); }
+        });
         view.addActionListener(e -> {
             int i = table.getSelectedRow();
             if (i < 0) { UI.error(root, "Please select a payment first."); return; }
-            showReceipt(shown.get(i));
+            showReceipt(root, shown.get(i).getReference());
         });
         table.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && table.getSelectedRow() >= 0) showReceipt(shown.get(table.getSelectedRow()));
+                if (e.getClickCount() == 2 && table.getSelectedRow() >= 0) showReceipt(root, shown.get(table.getSelectedRow()).getReference());
             }
         });
         table.getColumnModel().getColumn(7).setCellRenderer(new UI.BadgeRenderer());
+        UI.setColumnWidths(table, 90, 100, 120, 190, 110, 140, 100, 100);
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(UI.toolbar(UI.field("Search", search), UI.field("Class", fClass), UI.field("Method", fMethod),
+        top.add(UI.toolbar(UI.field("Search", search), UI.field("Class", fClass), UI.field("Status", fStatus),
                 UI.field(" ", view)), BorderLayout.WEST);
         top.add(UI.toolbar(UI.field(" ", add)), BorderLayout.EAST);
 
@@ -81,8 +88,10 @@ public class PaymentPage implements Page {
         body.setOpaque(false);
         body.add(north, BorderLayout.NORTH);
         body.add(UI.scroll(table), BorderLayout.CENTER);
+        body.add(UI.subtitle("You pay when you book. Each session is charged separately; cancelling a paid booking refunds it automatically."),
+                BorderLayout.SOUTH);
 
-        root = UI.page("Manage Payment", "Add, search and view your monthly class fee payments.", body);
+        root = UI.page("Manage Payment", "Add payments (pay and book class sessions), then search and view your receipts.", body);
     }
 
     @Override public JComponent getComponent() { return root; }
@@ -94,109 +103,60 @@ public class PaymentPage implements Page {
     @Override
     public void refresh() {
         List<Payment> all = myPayments();
+        // net total: paid amounts minus refunds
         cTotal.setText(Format.rm(all.stream().mapToDouble(Payment::getAmount).sum()));
-        cCount.setText(String.valueOf(all.size()));
-        cLast.setText(all.stream().map(Payment::getDate).max(Comparator.naturalOrder()).map(Format::date).orElse("-"));
-        cLast.setFont(Theme.bold(18));
+        cSessions.setText(String.valueOf(all.stream().filter(p -> Payment.PAID.equals(p.getStatus())).count()));
+        cRefunded.setText(Format.rm(-all.stream().filter(Payment::isRefundRecord).mapToDouble(Payment::getAmount).sum()));
+        cCount.setText(String.valueOf(all.stream().filter(p -> !p.isRefundRecord()).map(Payment::getReference).distinct().count()));
 
         String q = search.getText().trim().toLowerCase();
         Object cl = fClass.getSelectedItem();
-        String me = (String) fMethod.getSelectedItem();
+        String st = (String) fStatus.getSelectedItem();
         model.setRowCount(0);
         shown.clear();
         all.stream().sorted(Comparator.comparing(Payment::getDate).thenComparing(Payment::getId).reversed()).forEach(p -> {
             String cls = DataStore.className(p.getClassId());
+            LocalDate session = Billing.sessionDateOf(p);
             if (cl instanceof ClassInfo && !((ClassInfo) cl).getId().equals(p.getClassId())) return;
-            if (me != null && !me.startsWith("All") && !p.getMethod().equals(me)) return;
-            String text = (p.getId() + " " + p.getReference() + " " + cls + " " + p.getMethod() + " " + Format.month(p.getMonth())).toLowerCase();
+            if (st != null && !st.startsWith("All") && !p.getStatus().equals(st)) return;
+            String text = (p.getId() + " " + p.getReference() + " " + cls + " " + p.getMethod() + " "
+                    + Format.date(session) + " " + p.getStatus()).toLowerCase();
             if (!q.isEmpty() && !text.contains(q)) return;
             shown.add(p);
-            model.addRow(new Object[] { p.getId(), Format.date(p.getDate()), p.getReference(), cls, Format.month(p.getMonth()),
-                    p.getMethod(), Format.rm(p.getAmount()), "Paid" });
+            model.addRow(new Object[] { p.getId(), Format.date(p.getDate()), p.getReference(), cls,
+                    session == null ? Format.month(p.getMonth()) : Format.date(session),
+                    p.getMethod(), Format.rm(p.getAmount()), p.getStatus() });
         });
     }
 
-    /* ---------------- Add ---------------- */
+    /* ---------------- View (receipt for one transaction) ---------------- */
 
-    private void openAdd() {
-        JComboBox<ClassInfo> cls = UI.combo();
-        cls.setPreferredSize(new Dimension(300, 34));
-        for (ClassInfo c : DataStore.classes) cls.addItem(c);
+    /** Receipt for one transaction (all payments that share a reference number). */
+    static void showReceipt(Component parent, String reference) {
+        List<Payment> items = DataStore.payments.stream().filter(p -> p.getReference().equals(reference))
+                .sorted(Comparator.comparing(Payment::getId)).collect(Collectors.toList());
+        if (items.isEmpty()) return;
+        Payment first = items.get(0);
+        boolean refund = first.isRefundRecord();
+        double sum = items.stream().mapToDouble(Payment::getAmount).sum();
 
-        JComboBox<YearMonth> month = UI.combo();
-        YearMonth now = YearMonth.now();
-        for (int i = -2; i <= 2; i++) month.addItem(now.plusMonths(i));
-        month.setSelectedItem(now);
-        month.setRenderer(new DefaultListCellRenderer() {
-            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
-                return super.getListCellRendererComponent(l, v instanceof YearMonth ? Format.month((YearMonth) v) : v, i, s, f);
-            }
-        });
-
-        JComboBox<String> method = UI.combo();
-        for (String m : Payment.METHODS) method.addItem(m);
-        method.setPreferredSize(new Dimension(300, 34));
-
-        JLabel amount = new JLabel();
-        amount.setFont(Theme.bold(24));
-        amount.setForeground(Theme.DARKER_BLUE);
-        JLabel note = UI.subtitle(" ");
-
-        JPanel form = new JPanel(new GridBagLayout());
-        GridBagConstraints g = new GridBagConstraints();
-        g.gridx = 0; g.fill = GridBagConstraints.HORIZONTAL; g.insets = new Insets(5, 0, 5, 0);
-        form.add(UI.field("Class", cls), g);
-        form.add(UI.field("For Month", month), g);
-        form.add(UI.field("Payment Method", method), g);
-        form.add(UI.field("Amount (monthly fee)", amount), g);
-        form.add(note, g);
-
-        JButton cancel = UI.button("Cancel", UI.Kind.SECONDARY);
-        JButton pay = UI.button("Make Payment");
-
-        Runnable update = () -> {
-            ClassInfo c = (ClassInfo) cls.getSelectedItem();
-            YearMonth m = (YearMonth) month.getSelectedItem();
-            amount.setText(Format.rm(c.getMonthlyFee()));
-            boolean dup = myPayments().stream().anyMatch(p -> p.getClassId().equals(c.getId()) && p.getMonth().equals(m));
-            note.setText(dup ? "You have already paid this class for " + Format.month(m) + "."
-                             : "The amount is the monthly fee for the selected class.");
-            note.setForeground(dup ? Theme.ABSENT : Theme.GRAY);
-            pay.setEnabled(!dup);
-        };
-        cls.addActionListener(e -> update.run());
-        month.addActionListener(e -> update.run());
-        update.run();
-
-        JDialog d = UI.dialog(root, "Add Payment", form, cancel, pay);
-        cancel.addActionListener(e -> d.dispose());
-        pay.addActionListener(e -> {
-            ClassInfo c = (ClassInfo) cls.getSelectedItem();
-            YearMonth m = (YearMonth) month.getSelectedItem();
-            if (!UI.confirm(d, "Pay " + Format.rm(c.getMonthlyFee()) + " for " + c.getName() + " (" + Format.month(m)
-                    + ") by " + method.getSelectedItem() + "?")) return;
-            String id = DataStore.nextPaymentId();
-            Payment p = new Payment(id, studentId, c.getId(), m, c.getMonthlyFee(), (String) method.getSelectedItem(),
-                    LocalDate.now(), DataStore.paymentReference(m, id));
-            DataStore.payments.add(p);
-            DataStore.savePayments();
-            d.dispose();
-            refresh();
-            showReceipt(p);
-        });
-        d.setVisible(true);
-    }
-
-    /* ---------------- View ---------------- */
-
-    private void showReceipt(Payment p) {
-        JLabel head = UI.subtitle("Self Defence Academy - Official Receipt");
-        JLabel amt = new JLabel(Format.rm(p.getAmount()));
+        JLabel head = UI.subtitle("Self Defence Academy - " + (refund ? "Refund Note" : "Official Receipt"));
+        JLabel amt = new JLabel(Format.rm(sum));
         amt.setFont(Theme.bold(26));
         amt.setForeground(Theme.DARKER_BLUE);
         amt.setBorder(new EmptyBorder(4, 0, 10, 0));
 
-        JPanel receipt = new JPanel(new BorderLayout());
+        DefaultTableModel lm = UI.model("Payment ID", "Class", "Session Date", "Amount", "Status");
+        for (Payment p : items) {
+            lm.addRow(new Object[] { p.getId(), DataStore.className(p.getClassId()), Format.date(Billing.sessionDateOf(p)),
+                    Format.rm(p.getAmount()), p.getStatus() });
+        }
+        JTable lt = UI.table(lm);
+        lt.getColumnModel().getColumn(4).setCellRenderer(new UI.BadgeRenderer());
+        JScrollPane lsp = UI.scroll(lt);
+        lsp.setPreferredSize(new Dimension(520, Math.min(40 + items.size() * 35, 200)));
+
+        JPanel receipt = new JPanel(new BorderLayout(0, 10));
         receipt.setBackground(Theme.WHITE);
         receipt.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createDashedBorder(Theme.BLUE_GRAY, 4, 3), new EmptyBorder(14, 16, 14, 16)));
@@ -204,16 +164,16 @@ public class PaymentPage implements Page {
         top.setOpaque(false);
         top.add(head, BorderLayout.NORTH);
         top.add(amt, BorderLayout.CENTER);
+        top.add(UI.details("Reference", reference,
+                "Student", DataStore.student(first.getStudentId()).getName() + " (" + first.getStudentId() + ")",
+                "Method", first.getMethod(), "Date", Format.date(first.getDate())), BorderLayout.SOUTH);
         receipt.add(top, BorderLayout.NORTH);
-        receipt.add(UI.details("Payment ID", p.getId(), "Reference", p.getReference(),
-                "Student", DataStore.student(p.getStudentId()).getName() + " (" + p.getStudentId() + ")",
-                "Class", DataStore.className(p.getClassId()), "For Month", Format.month(p.getMonth()),
-                "Method", p.getMethod(), "Date Paid", Format.date(p.getDate()), "Status", "Paid"), BorderLayout.CENTER);
+        receipt.add(lsp, BorderLayout.CENTER);
 
         JPanel body = new JPanel(new BorderLayout());
         body.add(receipt);
         JButton close = UI.button("Close", UI.Kind.SECONDARY);
-        JDialog d = UI.dialog(root, "Payment Receipt", body, close);
+        JDialog d = UI.dialog(parent, refund ? "Refund Details" : "Payment Receipt", body, close);
         close.addActionListener(e -> d.dispose());
         d.setVisible(true);
     }
