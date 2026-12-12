@@ -57,8 +57,30 @@ public final class PayAndBookDialog {
         total.setFont(Theme.bold(22));
         total.setForeground(Theme.DARKER_BLUE);
         JLabel info = UI.subtitle(" ");
+
+        /* receipt picture (proof of payment) */
+        java.io.File[] receipt = new java.io.File[1];
+        JLabel receiptName = UI.subtitle("No picture uploaded yet");
+        JLabel receiptPreview = new JLabel();
+        receiptPreview.setPreferredSize(new Dimension(70, 70));
+        receiptPreview.setBorder(BorderFactory.createLineBorder(Theme.LIGHT_BLUE));
+        receiptPreview.setHorizontalAlignment(SwingConstants.CENTER);
+        JButton upload = UI.button("Upload Receipt Picture", UI.Kind.OUTLINE);
         JButton pay = UI.button("Pay & Book");
         List<Session> rows = new ArrayList<>();
+
+        upload.addActionListener(e -> {
+            java.io.File f = ReceiptImages.choose(upload);
+            if (f == null) return;
+            receipt[0] = f;
+            receiptName.setText(f.getName() + "  (" + Math.max(1, f.length() / 1024) + " KB)");
+            receiptName.setForeground(Theme.PRESENT);
+            try {
+                receiptPreview.setIcon(ReceiptImages.thumbnail(javax.imageio.ImageIO.read(f), 66, 66));
+            } catch (java.io.IOException ex) {
+                receiptPreview.setIcon(null);
+            }
+        });
 
         Runnable recalc = () -> {
             ClassInfo c = (ClassInfo) classCombo.getSelectedItem();
@@ -99,13 +121,27 @@ public final class PayAndBookDialog {
         top.setOpaque(false);
         top.add(UI.field("Class", classCombo), BorderLayout.NORTH);
         top.add(info, BorderLayout.CENTER);
-        top.add(UI.subtitle("Tick the sessions you want to book. You must pay before the booking is confirmed."),
+        top.add(UI.subtitle("Tick the sessions you want to book. You must pay and upload your receipt before the booking is confirmed."),
                 BorderLayout.SOUTH);
 
-        JPanel bottom = new JPanel(new BorderLayout());
+        JPanel payRow = new JPanel(new BorderLayout());
+        payRow.setOpaque(false);
+        payRow.add(UI.field("Payment Method", method), BorderLayout.WEST);
+        payRow.add(UI.field("Total to Pay", total), BorderLayout.EAST);
+
+        JPanel receiptText = new JPanel(new GridLayout(2, 1, 0, 4));
+        receiptText.setOpaque(false);
+        receiptText.add(UI.toolbar(upload));
+        receiptText.add(receiptName);
+        JPanel receiptRow = new JPanel(new BorderLayout(12, 0));
+        receiptRow.setOpaque(false);
+        receiptRow.add(receiptPreview, BorderLayout.WEST);
+        receiptRow.add(receiptText, BorderLayout.CENTER);
+
+        JPanel bottom = new JPanel(new BorderLayout(0, 12));
         bottom.setOpaque(false);
-        bottom.add(UI.field("Payment Method", method), BorderLayout.WEST);
-        bottom.add(UI.field("Total to Pay", total), BorderLayout.EAST);
+        bottom.add(payRow, BorderLayout.NORTH);
+        bottom.add(UI.field("Payment Receipt * (picture of your bank / e-wallet / counter receipt)", receiptRow), BorderLayout.SOUTH);
 
         JPanel body = new JPanel(new BorderLayout(0, 12));
         body.add(top, BorderLayout.NORTH);
@@ -124,6 +160,8 @@ public final class PayAndBookDialog {
                 if (Boolean.TRUE.equals(m.getValueAt(i, 0))) chosen.add(DataStore.session(c, rows.get(i).getDate()));
             }
             if (chosen.isEmpty()) { UI.error(d, "Please tick at least one session."); return; }
+            String problem = ReceiptImages.validate(receipt[0]);
+            if (problem != null) { UI.error(d, problem + "\nPlease upload a picture of your payment receipt as proof."); return; }
             if (chosen.stream().anyMatch(s -> s.getSeatsLeft() <= 0 || Billing.hasStarted(s))) {
                 UI.error(d, "Sorry, one of the sessions is now full or has already started. Please choose again.");
                 load.run();
@@ -132,7 +170,12 @@ public final class PayAndBookDialog {
             double sum = chosen.size() * c.getSessionFee();
             if (!UI.confirm(d, "Pay " + Format.rm(sum) + " by " + method.getSelectedItem() + " and book "
                     + chosen.size() + " session(s) of " + c.getName() + "?")) return;
-            result[0] = Billing.payAndBook(studentId, chosen, (String) method.getSelectedItem());
+            try {
+                result[0] = Billing.payAndBook(studentId, chosen, (String) method.getSelectedItem(), receipt[0]);
+            } catch (java.io.IOException ex) {
+                UI.error(d, "Could not save the receipt picture: " + ex.getMessage());
+                return;
+            }
             d.dispose();
         });
         d.setVisible(true);

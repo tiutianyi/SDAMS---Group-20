@@ -15,6 +15,7 @@ import academy.model.Session;
  *
  *  - Every class session costs the class's session fee.
  *  - A student must PAY to book: paying creates the booking and the payment together.
+ *  - The student uploads a picture of the payment receipt as proof of payment.
  *  - One payment can cover several sessions (they share one reference number).
  *  - Cancelling a paid booking refunds it: the payment becomes "Refunded" and a
  *    negative "Refund" record is added so revenue totals stay correct.
@@ -54,10 +55,13 @@ public final class Billing {
 
     /**
      * Pays for the chosen sessions and books them, in one transaction.
+     * @param receipt picture of the payment receipt (proof of payment)
      * @return the reference number shared by all the new payments
      */
-    public static String payAndBook(String studentId, List<Session> sessions, String method) {
+    public static String payAndBook(String studentId, List<Session> sessions, String method, java.io.File receipt)
+            throws java.io.IOException {
         String reference = null;
+        List<Payment> created = new java.util.ArrayList<>();
         for (Session s : sessions) {
             ClassInfo c = s.getClassInfo();
             if (alreadyBooked(studentId, c.getId(), s.getDate())) continue;
@@ -67,8 +71,14 @@ public final class Billing {
 
             String payId = DataStore.nextPaymentId();
             if (reference == null) reference = DataStore.paymentReference(YearMonth.now(), payId);
-            DataStore.payments.add(new Payment(payId, studentId, c.getId(), YearMonth.from(s.getDate()), c.getSessionFee(),
-                    method, LocalDate.now(), reference, bookingId, Payment.PAID));
+            Payment pay = new Payment(payId, studentId, c.getId(), YearMonth.from(s.getDate()), c.getSessionFee(),
+                    method, LocalDate.now(), reference, bookingId, Payment.PAID);
+            DataStore.payments.add(pay);
+            created.add(pay);
+        }
+        if (reference != null && receipt != null) {
+            String saved = ReceiptImages.save(receipt, reference);   // copy picture into data/receipts
+            for (Payment pay : created) pay.setReceiptFile(saved);
         }
         DataStore.saveBookings();
         DataStore.savePayments();

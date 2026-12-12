@@ -34,7 +34,7 @@ public class PaymentPage implements Page {
     private final JComboBox<Object> fClass = UI.combo();
     private final JComboBox<String> fStatus = UI.combo();
     private final DefaultTableModel model = UI.model("Payment ID", "Date Paid", "Reference", "Class", "Session Date",
-            "Method", "Amount", "Status");
+            "Method", "Amount", "Status", "Receipt");
     private final JTable table = UI.table(model);
     private final List<Payment> shown = new ArrayList<>();
 
@@ -71,7 +71,7 @@ public class PaymentPage implements Page {
             }
         });
         table.getColumnModel().getColumn(7).setCellRenderer(new UI.BadgeRenderer());
-        UI.setColumnWidths(table, 90, 100, 120, 190, 110, 140, 100, 100);
+        UI.setColumnWidths(table, 85, 95, 115, 175, 100, 130, 90, 90, 80);
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
@@ -125,7 +125,8 @@ public class PaymentPage implements Page {
             shown.add(p);
             model.addRow(new Object[] { p.getId(), Format.date(p.getDate()), p.getReference(), cls,
                     session == null ? Format.month(p.getMonth()) : Format.date(session),
-                    p.getMethod(), Format.rm(p.getAmount()), p.getStatus() });
+                    p.getMethod(), Format.rm(p.getAmount()), p.getStatus(),
+                    p.isRefundRecord() ? "-" : p.hasReceipt() ? "Uploaded" : "None" });
         });
     }
 
@@ -169,6 +170,25 @@ public class PaymentPage implements Page {
                 "Method", first.getMethod(), "Date", Format.date(first.getDate())), BorderLayout.SOUTH);
         receipt.add(top, BorderLayout.NORTH);
         receipt.add(lsp, BorderLayout.CENTER);
+
+        /* receipt picture uploaded by the student */
+        if (!refund) {
+            JPanel picRow = new JPanel(new BorderLayout(12, 0));
+            picRow.setOpaque(false);
+            java.awt.image.BufferedImage img = ReceiptImages.load(first.getReceiptFile());
+            if (img != null) {
+                JLabel thumb = new JLabel(ReceiptImages.thumbnail(img, 120, 90));
+                thumb.setBorder(BorderFactory.createLineBorder(Theme.LIGHT_BLUE));
+                JButton full = UI.button("View Full Picture", UI.Kind.OUTLINE);
+                full.addActionListener(e -> ReceiptImages.showFull(full, first.getReceiptFile(), "Receipt Picture - " + reference));
+                picRow.add(thumb, BorderLayout.WEST);
+                picRow.add(UI.toolbar(full), BorderLayout.CENTER);
+            } else {
+                picRow.add(UI.subtitle(first.hasReceipt() ? "Receipt picture file not found."
+                        : "No receipt picture (paid before receipt upload was added)."), BorderLayout.CENTER);
+            }
+            receipt.add(UI.field("Uploaded Receipt Picture", picRow), BorderLayout.SOUTH);
+        }
 
         JPanel body = new JPanel(new BorderLayout());
         body.add(receipt);

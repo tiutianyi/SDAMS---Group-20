@@ -24,6 +24,7 @@ public class StudentFrame extends AppFrame {
         addPage("book", "Book Classes", new BookClassesPage(studentId));
         addPage("payment", "Manage Payment", new PaymentPage(studentId));
         addPage("rating", "Instructor Rating", new InstructorRatingPage(studentId));
+        addPage("stats", "Monthly Statistics", new MonthlyStatisticsPage(studentId));
     }
 
     @Override

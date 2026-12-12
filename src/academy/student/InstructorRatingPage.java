@@ -20,7 +20,6 @@ import academy.common.Theme;
 import academy.common.UI;
 import academy.data.DataStore;
 import academy.data.Format;
-import academy.model.Booking;
 import academy.model.ClassInfo;
 import academy.model.Instructor;
 import academy.model.Rating;
@@ -143,46 +142,63 @@ public class InstructorRatingPage implements Page {
     }
 
     /** Classes this student has completed at least once. */
+    /**
+     * Classes this student really joined: the Attendance Officer marked them
+     * Present or Late at least once. Absent-only classes do not count.
+     */
     private List<ClassInfo> attendedClasses() {
-        Set<String> ids = DataStore.bookings.stream()
-                .filter(b -> b.getStudentId().equals(studentId) && b.getDisplayStatus().equals("Completed"))
-                .map(Booking::getClassId).collect(Collectors.toSet());
+        Set<String> ids = DataStore.attendance.stream()
+                .filter(a -> a.getStudentId().equals(studentId) && !"Absent".equals(a.getStatus()))
+                .map(a -> a.getClassId()).collect(Collectors.toSet());
         return DataStore.classes.stream().filter(c -> ids.contains(c.getId())).collect(Collectors.toList());
+    }
+
+    private boolean alreadyRated(String classId) {
+        return DataStore.ratings.stream().anyMatch(r -> r.getStudentId().equals(studentId) && r.getClassId().equals(classId));
     }
 
     /* ---------------- Add ---------------- */
 
     private void openAdd() {
-        List<ClassInfo> classes = attendedClasses();
-        if (classes.isEmpty()) { UI.error(root, "You can rate an instructor after you complete a class."); return; }
+        List<ClassInfo> attended = attendedClasses();
+        if (attended.isEmpty()) {
+            UI.error(root, "You can only rate the instructor of a class you have joined.\n"
+                    + "A class counts once the Attendance Officer marks you Present or Late.");
+            return;
+        }
+        // one rating per class
+        List<ClassInfo> classes = attended.stream().filter(c -> !alreadyRated(c.getId())).collect(Collectors.toList());
+        if (classes.isEmpty()) {
+            UI.info(root, "You have already rated the instructors of all the classes you joined.\nThank you!");
+            return;
+        }
 
         JComboBox<ClassInfo> cls = UI.combo();
-        cls.setPreferredSize(new Dimension(320, 34));
+        cls.setPreferredSize(new Dimension(380, 34));
         for (ClassInfo c : classes) cls.addItem(c);
         JLabel instructor = new JLabel();
         instructor.setFont(Theme.bold(14));
-        JLabel note = UI.subtitle(" ");
+        JLabel note = UI.subtitle("<html><div style='width:280px'>Only classes you joined (marked Present or Late) and have not rated yet are listed.</div></html>");
 
         StarPicker picker = new StarPicker();
-        JTextArea comment = new JTextArea(4, 28);
+        JTextArea comment = new JTextArea(4, 30);
         comment.setLineWrap(true);
         comment.setWrapStyleWord(true);
         comment.setFont(Theme.font(13));
         JScrollPane cs = new JScrollPane(comment);
         cs.setBorder(BorderFactory.createLineBorder(Theme.BLUE_GRAY));
+        cs.setPreferredSize(new Dimension(380, 96));
 
         Runnable update = () -> {
             ClassInfo c = (ClassInfo) cls.getSelectedItem();
             instructor.setText(DataStore.instructor(c.getInstructorId()).getName());
-            boolean already = DataStore.ratings.stream().anyMatch(r -> r.getStudentId().equals(studentId) && r.getClassId().equals(c.getId()));
-            note.setText(already ? "You already rated this class's instructor. Submitting adds a new rating." : " ");
         };
         cls.addActionListener(e -> update.run());
         update.run();
 
         JPanel form = new JPanel(new GridBagLayout());
         GridBagConstraints g = new GridBagConstraints();
-        g.gridx = 0; g.fill = GridBagConstraints.HORIZONTAL; g.insets = new Insets(5, 0, 5, 0);
+        g.gridx = 0; g.weightx = 1; g.fill = GridBagConstraints.HORIZONTAL; g.insets = new Insets(5, 0, 5, 0);
         form.add(UI.field("Class Attended", cls), g);
         form.add(UI.field("Instructor", instructor), g);
         form.add(UI.field("Your Rating (click the stars)", picker), g);
@@ -195,7 +211,9 @@ public class InstructorRatingPage implements Page {
         cancel.addActionListener(e -> d.dispose());
         submit.addActionListener(e -> {
             if (picker.getValue() == 0) { UI.error(d, "Please choose 1 to 5 stars."); return; }
+            if (comment.getText().trim().length() > 300) { UI.error(d, "Comment is too long (max 300 characters)."); return; }
             ClassInfo c = (ClassInfo) cls.getSelectedItem();
+            if (alreadyRated(c.getId())) { UI.error(d, "You have already rated this class."); return; }
             DataStore.ratings.add(new Rating(DataStore.nextRatingId(), studentId, c.getInstructorId(), c.getId(),
                     picker.getValue(), comment.getText().trim(), LocalDate.now()));
             DataStore.saveRatings();
