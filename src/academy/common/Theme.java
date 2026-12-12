@@ -67,10 +67,10 @@ public final class Theme {
     /** Text colour for a status word, e.g. Present / Absent / Late / Booked. */
     public static Color statusFg(String status) {
         switch (status) {
-            case "Present": case "Completed": case "Paid": return PRESENT;
+            case "Present": case "Completed": case "Paid": case "Taken": return PRESENT;
             case "Absent": case "Cancelled": case "Full": return ABSENT;
-            case "Late": case "Unpaid": case "No Refund": case "NoRefund": return LATE;
-            case "Booked": return DARKER_MAIN_BLUE;
+            case "Late": case "Unpaid": case "No Refund": case "NoRefund": case "NotTaken": case "Pending": return LATE;
+            case "Booked": case "Upcoming": return DARKER_MAIN_BLUE;
             case "Refunded": case "Refund": return DARK_BLUE;
             default: return GRAY;
         }
@@ -79,9 +79,9 @@ public final class Theme {
     /** Background colour for a status badge. */
     public static Color statusBg(String status) {
         switch (status) {
-            case "Present": case "Completed": case "Paid": return PRESENT_BG;
+            case "Present": case "Completed": case "Paid": case "Taken": return PRESENT_BG;
             case "Absent": case "Cancelled": case "Full": return ABSENT_BG;
-            case "Late": case "Unpaid": case "No Refund": case "NoRefund": return LATE_BG;
+            case "Late": case "Unpaid": case "No Refund": case "NoRefund": case "NotTaken": case "Pending": return LATE_BG;
             case "Booked": return LIGHT_BLUE;
             default: return LIGHT_BLUE;
         }
