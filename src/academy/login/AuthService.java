@@ -46,7 +46,7 @@ public final class AuthService {
     private static final Path FILE = DataStore.DATA_DIR.resolve("accounts.txt");
     private static final int ITERATIONS = 65536;
 
-    /** username -> { saltHex, hashHex, changedDate } */
+    /** username -> { saltHex, hashHex, changedDate, role, name } */
     private static final Map<String, String[]> saved = new HashMap<>();
     private static final Map<String, Integer> failedAttempts = new HashMap<>();
     private static final Map<String, Instant> lockedUntil = new HashMap<>();
@@ -131,7 +131,7 @@ public final class AuthService {
         failedAttempts.remove(key);
         lockedUntil.remove(key);
         current = user;
-        return LoginResult.ok(user, !saved.containsKey(user.getUsername()));
+        return LoginResult.ok(user, !hasOwnPassword(user));
     }
 
     public static UserAccount currentUser() { return current; }
@@ -151,9 +151,53 @@ public final class AuthService {
 
         byte[] salt = new byte[16];
         new SecureRandom().nextBytes(salt);
-        saved.put(user.getUsername(), new String[] { hex(salt), hex(hash(newPassword, salt)), LocalDate.now().toString() });
+        saved.put(user.getUsername(), new String[] { hex(salt), hex(hash(newPassword, salt)), LocalDate.now().toString(),
+                user.getRole().name(), user.getName() });
         save();
         return null;
+    }
+
+    /* ======================= reset / forget (used by Manager and Administrator) ======================= */
+
+    /**
+     * Sets a user's password back to their role's initial password (e.g. when they forgot it).
+     * @return the initial password to tell the user, or null if the user does not exist
+     */
+    public static String resetPassword(String login) {
+        load();
+        UserAccount user = findUser(login);
+        if (user == null) return null;
+        saved.remove(user.getUsername());
+        failedAttempts.remove(user.getUsername());
+        lockedUntil.remove(user.getUsername());
+        save();
+        return user.getRole().getInitialPassword();
+    }
+
+    /** Removes a deleted user's saved password so it never carries over to a new user with the same ID. */
+    public static void forget(String id) {
+        load();
+        if (id != null && saved.remove(id.trim().toLowerCase(Locale.ROOT)) != null) save();
+        if (id != null) academy.common.ProfilePictures.delete(id);   // their profile picture is removed too
+    }
+
+    /** Call when a user's name is edited, so their own password keeps working. */
+    public static void renamed(String id, String newName) {
+        load();
+        String[] rec = id == null ? null : saved.get(id.trim().toLowerCase(Locale.ROOT));
+        if (rec != null && rec.length >= 5) { rec[4] = newName; save(); }
+    }
+
+    /** Initial password of a role, to show to the Manager / Administrator after a reset. */
+    public static String initialPasswordOf(Role role) { return role.getInitialPassword(); }
+
+    /**
+     * Usernames an administrator may not use, because they would clash with another login:
+     * "manager" and anything shaped like an ID (S001, I001, O001, F001, ADM001, M001).
+     */
+    public static boolean isReservedUsername(String username) {
+        String u = username == null ? "" : username.trim();
+        return u.equalsIgnoreCase("manager") || u.matches("(?i)(S|I|O|F|M|ADM)\\d+");
     }
 
     /** Password rules: at least 8 characters, with a letter and a number, not the initial password. */
@@ -169,8 +213,23 @@ public final class AuthService {
 
     /* ======================= internals ======================= */
 
+    /** True if the user has never changed their initial password. */
+    public static boolean isUsingInitialPassword(UserAccount user) {
+        load();
+        return !hasOwnPassword(user);
+    }
+
+    private static boolean hasOwnPassword(UserAccount user) {
+        String[] rec = saved.get(user.getUsername());
+        if (rec == null) return false;
+        return rec.length < 5 || rec[3].isEmpty() || (rec[3].equals(user.getRole().name()) && rec[4].equalsIgnoreCase(user.getName()));
+    }
+
     private static boolean checkPassword(UserAccount user, char[] password) {
         String[] rec = saved.get(user.getUsername());
+        // a saved password only counts if it belongs to the same person (same role and name)
+        if (rec != null && rec.length >= 5 && !rec[3].isEmpty()
+                && (!rec[3].equals(user.getRole().name()) || !rec[4].equalsIgnoreCase(user.getName()))) rec = null;
         if (rec == null) {
             // still using the role's initial password
             return MessageDigest.isEqual(new String(password).getBytes(StandardCharsets.UTF_8),
@@ -198,7 +257,8 @@ public final class AuthService {
         try {
             for (String line : Files.readAllLines(FILE, StandardCharsets.UTF_8)) {
                 String[] f = line.split("\\|", -1);
-                if (f.length >= 3 && !f[0].isEmpty()) saved.put(f[0], new String[] { f[1], f[2], f.length > 3 ? f[3] : "" });
+                if (f.length >= 3 && !f[0].isEmpty())
+                    saved.put(f[0], new String[] { f[1], f[2], f.length > 3 ? f[3] : "", f.length > 4 ? f[4] : "", f.length > 5 ? f[5] : "" });
             }
         } catch (IOException e) {
             System.err.println("Could not read accounts: " + e.getMessage());
@@ -211,7 +271,7 @@ public final class AuthService {
     private static void save() {
         List<String> lines = new ArrayList<>();
         for (Map.Entry<String, String[]> e : saved.entrySet())
-            lines.add(e.getKey() + "|" + e.getValue()[0] + "|" + e.getValue()[1] + "|" + e.getValue()[2]);
+            lines.add(e.getKey() + "|" + String.join("|", e.getValue()).replace("\n", " "));
         Collections.sort(lines);
         try {
             Files.createDirectories(FILE.getParent());

@@ -10,6 +10,7 @@ import javax.swing.border.EmptyBorder;
 
 import academy.admin.AdministratorFrame;
 import academy.attendance.AttendanceOfficerFrame;
+import academy.common.Brand;
 import academy.common.InfoPages;
 import academy.common.Theme;
 import academy.common.UI;
@@ -32,7 +33,8 @@ public class LoginFrame extends JFrame {
     private final char echo;
 
     public LoginFrame() {
-        super("Self Defence Academy Management System - Login");
+        super(Brand.windowTitle("Login"));
+        setIconImage(Brand.logoImage(64));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setMinimumSize(new Dimension(900, 580));
         echo = password.getEchoChar();
@@ -55,28 +57,17 @@ public class LoginFrame extends JFrame {
         GridBagConstraints g = new GridBagConstraints();
         g.gridx = 0; g.anchor = GridBagConstraints.WEST; g.insets = new Insets(0, 40, 0, 30);
 
-        JLabel logo = new JLabel("SD", SwingConstants.CENTER) {
-            @Override protected void paintComponent(Graphics gr) {
-                Graphics2D g2 = (Graphics2D) gr.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(Theme.MAIN_BLUE);
-                g2.fillRoundRect(0, 0, getWidth(), getHeight(), 16, 16);
-                g2.dispose();
-                super.paintComponent(gr);
-            }
-        };
-        logo.setPreferredSize(new Dimension(58, 58));
-        logo.setForeground(Theme.WHITE);
-        logo.setFont(Theme.bold(22));
-        p.add(logo, g);
+        p.add(Brand.logoLabel(84), g);
 
-        JLabel name = new JLabel("<html>Self Defence<br>Academy</html>");
+        // long names wrap onto two lines, e.g. "Self Defence / Academy"
+        JLabel name = new JLabel("<html>" + Brand.SHORT_NAME.replace(" Academy", "<br>Academy")
+                + "<br><span style='font-size:15px'>" + Brand.TAGLINE + "</span></html>");
         name.setFont(Theme.bold(28));
         name.setForeground(Theme.WHITE);
         g.insets = new Insets(18, 40, 0, 30);
         p.add(name, g);
 
-        JLabel tag = new JLabel("<html>Management System for classes, bookings,<br>attendance, payments and facilities.</html>");
+        JLabel tag = new JLabel("<html>Classes, bookings, attendance, payments<br>and facilities - all in one place.</html>");
         tag.setFont(Theme.font(13));
         tag.setForeground(Theme.BLUE_GRAY);
         g.insets = new Insets(10, 40, 26, 30);
@@ -175,7 +166,7 @@ public class LoginFrame extends JFrame {
         footer.setOpaque(false);
         footer.setBorder(new EmptyBorder(0, 20, 14, 20));
         footer.add(InfoPages.linkRow(Theme.GRAY, 11, FlowLayout.CENTER));
-        JLabel copy = new JLabel("\u00A9 2026 Self Defence Academy. All Rights Reserved", SwingConstants.CENTER);
+        JLabel copy = new JLabel(Brand.COPYRIGHT, SwingConstants.CENTER);
         copy.setFont(Theme.font(10));
         copy.setForeground(Theme.BLUE_GRAY);
         footer.add(copy);
