@@ -122,7 +122,8 @@ public final class PayAndBookDialog {
         top.setOpaque(false);
         top.add(UI.field("Class", classCombo), BorderLayout.NORTH);
         top.add(info, BorderLayout.CENTER);
-        top.add(UI.subtitle("Tick the sessions you want to book. You must pay and upload your receipt before the booking is confirmed."),
+        top.add(UI.subtitle("<html>Tick the sessions you want to book. You must pay and upload your receipt before the booking is confirmed.<br>"
+                + "Bookings are non-refundable, but you can reschedule or change class before the class starts.</html>"),
                 BorderLayout.SOUTH);
 
         JPanel payRow = new JPanel(new BorderLayout());
@@ -136,6 +137,7 @@ public final class PayAndBookDialog {
         receiptText.add(receiptName);
         JPanel receiptRow = new JPanel(new BorderLayout(12, 0));
         receiptRow.setOpaque(false);
+        receiptRow.setBorder(BorderFactory.createEmptyBorder(1, 1, 1, 1));   // keeps the preview's left line visible
         receiptRow.add(receiptPreview, BorderLayout.WEST);
         receiptRow.add(receiptText, BorderLayout.CENTER);
 

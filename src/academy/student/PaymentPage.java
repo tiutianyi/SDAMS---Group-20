@@ -18,6 +18,7 @@ import academy.common.Theme;
 import academy.common.UI;
 import academy.data.DataStore;
 import academy.data.Format;
+import academy.model.Booking;
 import academy.model.ClassInfo;
 import academy.model.Payment;
 
@@ -34,7 +35,7 @@ public class PaymentPage implements Page {
     private final JComboBox<Object> fClass = UI.combo();
     private final JComboBox<String> fStatus = UI.combo();
     private final DefaultTableModel model = UI.model("Payment ID", "Date Paid", "Reference", "Class", "Session Date",
-            "Method", "Amount", "Status", "Receipt");
+            "Method", "Amount", "Status", "Booking", "Receipt");
     private final JTable table = UI.table(model);
     private final List<Payment> shown = new ArrayList<>();
 
@@ -49,16 +50,22 @@ public class PaymentPage implements Page {
 
         fClass.addItem("All Classes");
         for (ClassInfo c : DataStore.classes) fClass.addItem(c);
-        for (String s : new String[] { "All Status", Payment.PAID, Payment.REFUNDED, Payment.REFUND }) fStatus.addItem(s);
+        for (String s : new String[] { "All Status", Payment.PAID, Payment.NO_REFUND, Payment.REFUNDED, Payment.REFUND }) fStatus.addItem(s);
         UI.onChange(search, this::refresh);
         UI.onSelect(fClass, this::refresh);
         UI.onSelect(fStatus, this::refresh);
 
-        JButton add = UI.button("+ Add Payment");
+        // payments are added when booking (Book Classes > Pay & Book); here students manage the paid bookings
         JButton view = UI.button("View Receipt", UI.Kind.SECONDARY);
-        add.addActionListener(e -> {
-            String ref = PayAndBookDialog.open(root, studentId, null);
-            if (ref != null) { refresh(); showReceipt(root, ref); }
+        JButton reschedule = UI.button("Reschedule / Change Class", UI.Kind.OUTLINE);
+        JButton cancel = UI.button("Cancel Booking", UI.Kind.DANGER);
+        reschedule.addActionListener(e -> {
+            Booking b = selectedBooking();
+            if (b != null && BookingActions.reschedule(root, b)) refresh();
+        });
+        cancel.addActionListener(e -> {
+            Booking b = selectedBooking();
+            if (b != null && BookingActions.cancel(root, b)) refresh();
         });
         view.addActionListener(e -> {
             int i = table.getSelectedRow();
@@ -71,13 +78,17 @@ public class PaymentPage implements Page {
             }
         });
         table.getColumnModel().getColumn(7).setCellRenderer(new UI.BadgeRenderer());
-        UI.setColumnWidths(table, 85, 95, 115, 175, 100, 130, 90, 90, 80);
+        table.getColumnModel().getColumn(8).setCellRenderer(new UI.BadgeRenderer());
+        UI.setColumnWidths(table, 80, 90, 110, 170, 95, 120, 85, 90, 90, 75);
 
         JPanel top = new JPanel(new BorderLayout());
         top.setOpaque(false);
-        top.add(UI.toolbar(UI.field("Search", search), UI.field("Class", fClass), UI.field("Status", fStatus),
-                UI.field(" ", view)), BorderLayout.WEST);
-        top.add(UI.toolbar(UI.field(" ", add)), BorderLayout.EAST);
+        // row 1: filters, row 2: actions for the selected payment (so buttons never overlap)
+        top.add(UI.toolbar(UI.field("Search", search), UI.field("Class", fClass), UI.field("Status", fStatus)), BorderLayout.NORTH);
+        JLabel hint = UI.subtitle("Select a payment, then:");
+        JPanel actions = UI.toolbar(hint, view, reschedule, cancel);
+        actions.setBorder(BorderFactory.createEmptyBorder(10, 0, 0, 0));
+        top.add(actions, BorderLayout.SOUTH);
 
         JPanel north = new JPanel(new BorderLayout(0, 16));
         north.setOpaque(false);
@@ -88,10 +99,10 @@ public class PaymentPage implements Page {
         body.setOpaque(false);
         body.add(north, BorderLayout.NORTH);
         body.add(UI.scroll(table), BorderLayout.CENTER);
-        body.add(UI.subtitle("You pay when you book. Each session is charged separately; cancelling a paid booking refunds it automatically."),
+        body.add(UI.subtitle("To pay, book a class in Book Classes. Bookings are non-refundable; refunds are only given if the instructor cancels."),
                 BorderLayout.SOUTH);
 
-        root = UI.page("Manage Payment", "Add payments (pay and book class sessions), then search and view your receipts.", body);
+        root = UI.page("Manage Payment", "Search and view your payments and receipts, and reschedule or cancel paid bookings.", body);
     }
 
     @Override public JComponent getComponent() { return root; }
@@ -125,12 +136,33 @@ public class PaymentPage implements Page {
             shown.add(p);
             model.addRow(new Object[] { p.getId(), Format.date(p.getDate()), p.getReference(), cls,
                     session == null ? Format.month(p.getMonth()) : Format.date(session),
-                    p.getMethod(), Format.rm(p.getAmount()), p.getStatus(),
+                    p.getMethod(), Format.rm(p.getAmount()), p.getStatus(), bookingStatus(p),
                     p.isRefundRecord() ? "-" : p.hasReceipt() ? "Uploaded" : "None" });
         });
     }
 
     /* ---------------- View (receipt for one transaction) ---------------- */
+
+    private Booking bookingOf(Payment p) {
+        return DataStore.bookings.stream().filter(b -> b.getId().equals(p.getBookingId())).findFirst().orElse(null);
+    }
+
+    private String bookingStatus(Payment p) {
+        if (p.isRefundRecord()) return "";
+        Booking b = bookingOf(p);
+        return b == null ? "-" : b.getDisplayStatus();
+    }
+
+    /** The booking of the selected payment row (shows an error and returns null if there isn't one). */
+    private Booking selectedBooking() {
+        int i = table.getSelectedRow();
+        if (i < 0) { UI.error(root, "Please select a payment first."); return null; }
+        Payment p = shown.get(i);
+        if (p.isRefundRecord()) { UI.error(root, "This row is a refund record. Please select the payment of a booking."); return null; }
+        Booking b = bookingOf(p);
+        if (b == null) UI.error(root, "This payment is not linked to a booking.");
+        return b;
+    }
 
     /** Receipt for one transaction (all payments that share a reference number). */
     static void showReceipt(Component parent, String reference) {

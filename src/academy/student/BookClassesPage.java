@@ -66,7 +66,7 @@ public class BookClassesPage implements Page {
         UI.onChange(mSearch, this::renderMine);
         UI.onSelect(mStatus, this::renderMine);
         JButton view = UI.button("View", UI.Kind.SECONDARY);
-        JButton reschedule = UI.button("Reschedule", UI.Kind.OUTLINE);
+        JButton reschedule = UI.button("Reschedule / Change Class", UI.Kind.OUTLINE);
         JButton cancel = UI.button("Cancel Booking", UI.Kind.DANGER);
         view.addActionListener(e -> { Booking b = selectedBooking(); if (b != null) viewBooking(b); });
         reschedule.addActionListener(e -> { Booking b = selectedBooking(); if (b != null) reschedule(b); });
@@ -78,7 +78,7 @@ public class BookClassesPage implements Page {
         mTop.setOpaque(false);
         mTop.add(UI.toolbar(UI.field("Search", mSearch), UI.field("Status", mStatus)), BorderLayout.WEST);
         mTop.add(UI.toolbar(UI.field(" ", view), UI.field(" ", reschedule), UI.field(" ", cancel)), BorderLayout.EAST);
-        JPanel mine = tabPanel(mTop, mTable, "Only upcoming bookings can be rescheduled or cancelled.");
+        JPanel mine = tabPanel(mTop, mTable, "Only upcoming bookings can be changed or cancelled. Bookings are non-refundable; use Reschedule / Change Class to move to another session or class.");
 
         tabs.setFont(Theme.bold(13));
         tabs.addTab("Available Classes", available);
@@ -204,58 +204,12 @@ public class BookClassesPage implements Page {
     }
 
     private void reschedule(Booking b) {
-        if (!b.getDisplayStatus().equals("Booked")) { UI.error(root, "Only upcoming bookings can be rescheduled."); return; }
-        if (Billing.hasStarted(DataStore.session(DataStore.classInfo(b.getClassId()), b.getSessionDate()))) {
-            UI.error(root, "This class has already started, so it can no longer be rescheduled."); return;
-        }
-        ClassInfo c = DataStore.classInfo(b.getClassId());
-        LocalDate today = LocalDate.now();
-
-        // other upcoming dates of the same class with free seats that the student hasn't booked
-        List<Session> options = DataStore.sessionsBetween(today, today.plusDays(BOOK_AHEAD_DAYS)).stream()
-                .filter(s -> !Billing.hasStarted(s))
-                .filter(s -> !Billing.cancelledByInstructor(s.getClassInfo().getId(), s.getDate()))
-                .filter(s -> s.getClassInfo().getId().equals(c.getId()) && !s.getDate().equals(b.getSessionDate())
-                        && s.getSeatsLeft() > 0 && myActiveBooking(c.getId(), s.getDate()) == null)
-                .collect(Collectors.toList());
-        if (options.isEmpty()) { UI.error(root, "There are no other dates available for this class."); return; }
-
-        JComboBox<String> pick = UI.combo();
-        pick.setPreferredSize(new Dimension(320, 34));
-        for (Session s : options) pick.addItem(Format.date(s.getDate()) + ", " + Format.time(c.getTime())
-                + "  (" + s.getSeatsLeft() + " seats left)");
-
-        JPanel body = new JPanel(new BorderLayout(0, 12));
-        body.add(UI.subtitle("Current: " + c.getName() + " on " + Format.date(b.getSessionDate())), BorderLayout.NORTH);
-        body.add(UI.field("Choose a new date", pick), BorderLayout.CENTER);
-        JButton close = UI.button("Close", UI.Kind.SECONDARY);
-        JButton save = UI.button("Save New Date");
-        JDialog d = UI.dialog(root, "Reschedule Booking", body, close, save);
-        close.addActionListener(e -> d.dispose());
-        save.addActionListener(e -> {
-            LocalDate newDate = options.get(pick.getSelectedIndex()).getDate();
-            b.setSessionDate(newDate);
-            DataStore.saveBookings();
-            d.dispose();
-            refresh();
-            UI.info(root, "Booking " + b.getId() + " moved to " + Format.date(newDate) + ".");
-        });
-        d.setVisible(true);
+        // same session or another class of the same / lower price (see BookingActions)
+        if (BookingActions.reschedule(root, b)) refresh();
     }
 
     private void cancel(Booking b) {
-        if (!b.getDisplayStatus().equals("Booked")) { UI.error(root, "Only upcoming bookings can be cancelled."); return; }
-        if (Billing.hasStarted(DataStore.session(DataStore.classInfo(b.getClassId()), b.getSessionDate()))) {
-            UI.error(root, "This class has already started, so it can no longer be cancelled."); return;
-        }
-        String cls = DataStore.className(b.getClassId());
-        boolean paid = "Paid".equals(Billing.paymentStatus(b));
-        if (!UI.confirm(root, "Cancel " + cls + " on " + Format.date(b.getSessionDate()) + "?\n"
-                + (paid ? Format.rm(Billing.priceOf(b)) + " will be refunded to you.\n" : "")
-                + "Your seat will be released to other students.")) return;
-        double refunded = Billing.cancel(b);
-        refresh();
-        UI.info(root, "Booking " + b.getId() + " cancelled."
-                + (refunded > 0 ? "\nRefund of " + Format.rm(refunded) + " recorded in Manage Payment." : ""));
+        // bookings are non-refundable when the student cancels
+        if (BookingActions.cancel(root, b)) refresh();
     }
 }

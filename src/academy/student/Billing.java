@@ -17,8 +17,11 @@ import academy.model.Session;
  *  - A student must PAY to book: paying creates the booking and the payment together.
  *  - The student uploads a picture of the payment receipt as proof of payment.
  *  - One payment can cover several sessions (they share one reference number).
- *  - Cancelling a paid booking refunds it: the payment becomes "Refunded" and a
- *    negative "Refund" record is added so revenue totals stay correct.
+ *  - Bookings are NON-REFUNDABLE when the student cancels (payment becomes "No Refund").
+ *    Instead, before the class starts the student can change the booking to another
+ *    session or another class of the same or lower price.
+ *  - If the ACADEMY / INSTRUCTOR cancels a session, the student is refunded: the payment
+ *    becomes "Refunded" and a negative "Refund" record keeps revenue totals correct.
  */
 public final class Billing {
 
@@ -118,8 +121,57 @@ public final class Billing {
         return reference;
     }
 
+    /* ---------- student cancels: no refund ---------- */
+
+    /** Student cancels their own booking. The seat is released but the payment is not refunded. */
+    public static void cancelByStudent(Booking b) {
+        b.setStatus("Cancelled");
+        Payment p = paymentOf(b);
+        if (p != null && Payment.PAID.equals(p.getStatus())) p.setStatus(Payment.NO_REFUND);
+        DataStore.saveBookings();
+        DataStore.savePayments();
+    }
+
+    /* ---------- student changes booking to another session / class ---------- */
+
+    /** Amount the student paid for this booking (0 if unknown). */
+    public static double paidFor(Booking b) {
+        Payment p = paymentOf(b);
+        return p == null ? priceOf(b) : p.getAmount();
+    }
+
+    /** @return why the booking can't be moved to this session, or null if it can */
+    public static String changeProblem(Booking b, Session target) {
+        ClassInfo c = target.getClassInfo();
+        if (c.getId().equals(b.getClassId()) && target.getDate().equals(b.getSessionDate())) return "This is your current booking.";
+        if (hasStarted(target)) return "This session has already started.";
+        if (cancelledByInstructor(c.getId(), target.getDate())) return "This session was cancelled by the instructor.";
+        if (target.getSeatsLeft() <= 0) return "This session is full.";
+        if (alreadyBooked(b.getStudentId(), c.getId(), target.getDate())) return "You already booked this session.";
+        if (c.getSessionFee() > paidFor(b) + 0.001)
+            return c.getName() + " costs " + academy.data.Format.rm(c.getSessionFee()) + ", more than the "
+                    + academy.data.Format.rm(paidFor(b)) + " you paid. Please book it separately.";
+        return null;
+    }
+
+    /** Moves a paid booking to another session (same or another class). No money changes hands. */
+    public static void changeBooking(Booking b, Session target) {
+        String problem = changeProblem(b, target);
+        if (problem != null) throw new IllegalArgumentException(problem);
+        ClassInfo c = target.getClassInfo();
+        b.setClassId(c.getId());
+        b.setSessionDate(target.getDate());
+        c.enrol(b.getStudentId());                       // so the Attendance Officer can mark them
+        Payment p = paymentOf(b);
+        if (p != null) { p.setClassId(c.getId()); p.setMonth(YearMonth.from(target.getDate())); }
+        DataStore.saveClasses();
+        DataStore.saveBookings();
+        DataStore.savePayments();
+    }
+
     /**
-     * Cancels a booking. If it was paid, the payment is refunded.
+     * Academy / instructor cancels a booking: the payment is refunded.
+     * (Used when an instructor cancels a session or removes a class day.)
      * @return the refunded amount (0 if there was nothing to refund)
      */
     public static double cancel(Booking b) {
