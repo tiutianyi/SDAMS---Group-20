@@ -78,15 +78,12 @@ final class Seed {
                     bk.getId(), Payment.PAID));
         }
 
-        /* one paid upcoming booking of the first student was cancelled and refunded */
+        /* the first student cancelled one paid upcoming booking: bookings are non-refundable */
         for (Payment pay : payments) {
             Booking bk = bookings.stream().filter(x -> x.getId().equals(pay.getBookingId())).findFirst().orElse(null);
             if (bk != null && bk.getStudentId().equals("S001") && bk.getSessionDate().isAfter(today)) {
                 bk.setStatus("Cancelled");
-                pay.setStatus(Payment.REFUNDED);
-                String rid = String.format("P%04d", p++);
-                payments.add(new Payment(rid, pay.getStudentId(), pay.getClassId(), pay.getMonth(), -pay.getAmount(),
-                        Payment.REFUND, today.minusDays(1), paymentReference(pay.getMonth(), rid), bk.getId(), Payment.REFUND));
+                pay.setStatus(Payment.NO_REFUND);
                 break;
             }
         }

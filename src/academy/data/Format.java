@@ -18,6 +18,7 @@ public final class Format {
     public static String time(LocalTime t) { return t == null ? "-" : t.format(TIME).toUpperCase(); }
     public static String month(YearMonth m) { return m == null ? "-" : m.format(MONTH); }
     public static String rm(double amount) {
+        if (Math.abs(amount) < 0.005) amount = 0;   // avoid "RM -0.00"
         return amount < 0 ? String.format("- RM %.2f", -amount) : String.format("RM %.2f", amount);
     }
 
