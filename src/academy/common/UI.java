@@ -63,8 +63,11 @@ public final class UI {
             g2.setColor(bg);
             g2.fillRoundRect(0, 0, getWidth(), getHeight(), 10, 10);
             if (kind == Kind.OUTLINE && isEnabled()) {
+                // drawn 1 pixel inside the edge with a slightly thicker line, so no side is cut off
+                // when Windows display scaling is 125% / 150%
                 g2.setColor(Theme.MAIN_BLUE);
-                g2.drawRoundRect(0, 0, getWidth() - 1, getHeight() - 1, 10, 10);
+                g2.setStroke(new BasicStroke(1.5f));
+                g2.draw(new java.awt.geom.RoundRectangle2D.Double(1, 1, getWidth() - 2.5, getHeight() - 2.5, 10, 10));
             }
             g2.dispose();
             setForeground(fg);

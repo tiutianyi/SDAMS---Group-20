@@ -98,7 +98,7 @@ public abstract class AppFrame extends JFrame {
     private JComponent buildSidebar() {
         JPanel side = new JPanel(new BorderLayout());
         side.setBackground(Theme.DARKER_BLUE);
-        side.setPreferredSize(new Dimension(230, 0));
+        side.setPreferredSize(new Dimension(262, 0));
 
         navList.setLayout(new BoxLayout(navList, BoxLayout.Y_AXIS));
         navList.setOpaque(false);
@@ -193,14 +193,16 @@ public abstract class AppFrame extends JFrame {
 
         NavItem(String text, Runnable onClick, Color baseBg) {
             super(text);
+            setIcon(NavIcons.forLabel(text));   // icon picked from the label, drawn in the text colour
+            setIconTextGap(12);
             setFont(Theme.bold(13));
             setForeground(Theme.LIGHT_BLUE);
-            setBorder(new EmptyBorder(0, 24, 0, 10));
+            setBorder(new EmptyBorder(0, 20, 0, 10));
             setOpaque(true);
             this.baseBg = baseBg;
             setBackground(baseBg);
             setMaximumSize(new Dimension(Integer.MAX_VALUE, 46));
-            setPreferredSize(new Dimension(230, 46));
+            setPreferredSize(new Dimension(262, 46));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             addMouseListener(new MouseAdapter() {
                 @Override public void mouseClicked(MouseEvent e) { onClick.run(); }
