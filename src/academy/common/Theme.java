@@ -69,7 +69,7 @@ public final class Theme {
         switch (status) {
             case "Present": case "Completed": case "Paid": return PRESENT;
             case "Absent": case "Cancelled": case "Full": return ABSENT;
-            case "Late": case "Unpaid": return LATE;
+            case "Late": case "Unpaid": case "No Refund": case "NoRefund": return LATE;
             case "Booked": return DARKER_MAIN_BLUE;
             case "Refunded": case "Refund": return DARK_BLUE;
             default: return GRAY;
@@ -81,7 +81,7 @@ public final class Theme {
         switch (status) {
             case "Present": case "Completed": case "Paid": return PRESENT_BG;
             case "Absent": case "Cancelled": case "Full": return ABSENT_BG;
-            case "Late": case "Unpaid": return LATE_BG;
+            case "Late": case "Unpaid": case "No Refund": case "NoRefund": return LATE_BG;
             case "Booked": return LIGHT_BLUE;
             default: return LIGHT_BLUE;
         }

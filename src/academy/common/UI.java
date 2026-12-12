@@ -105,7 +105,14 @@ public final class UI {
     }
 
     public static <T> JComboBox<T> combo() {
-        JComboBox<T> c = new JComboBox<>();
+        // never let the box be shorter than the Look and Feel needs, or its bottom line is cut off on Windows
+        JComboBox<T> c = new JComboBox<T>() {
+            @Override public Dimension getPreferredSize() {
+                Dimension set = super.getPreferredSize();
+                Dimension natural = getUI() == null ? set : getUI().getPreferredSize(this);
+                return new Dimension(set.width, Math.max(set.height, natural.height + 2));
+            }
+        };
         c.setFont(Theme.font(13));
         c.setBackground(Theme.WHITE);
         c.setPreferredSize(new Dimension(170, 34));
@@ -150,6 +157,8 @@ public final class UI {
     public static JPanel field(String label, JComponent input) {
         JPanel p = new JPanel(new BorderLayout(0, 4));
         p.setOpaque(false);
+        // small margin so 1-pixel borders are not cut off when Windows display scaling is 125% / 150%
+        p.setBorder(new EmptyBorder(1, 1, 2, 1));
         p.add(label(label), BorderLayout.NORTH);
         p.add(input, BorderLayout.CENTER);
         return p;
