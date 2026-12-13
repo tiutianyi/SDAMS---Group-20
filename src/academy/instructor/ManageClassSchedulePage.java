@@ -482,7 +482,8 @@ public class ManageClassSchedulePage implements Page {
         // capacity cannot go below seats already booked in an upcoming session
         if (form.editing != null) {
             int maxBooked = 0;
-            for (Session sess : DataStore.sessionsBetween(LocalDate.now(), LocalDate.now().plusDays(60))) {
+            // same window students can book in, so capacity never drops below bookings already made
+            for (Session sess : DataStore.sessionsBetween(LocalDate.now(), LocalDate.now().plusDays(academy.student.PayAndBookDialog.BOOK_AHEAD_DAYS))) {
                 if (sess.getClassInfo().getId().equals(form.editing.getId())) maxBooked = Math.max(maxBooked, sess.getBookedCount());
             }
             if (capacity < maxBooked)
