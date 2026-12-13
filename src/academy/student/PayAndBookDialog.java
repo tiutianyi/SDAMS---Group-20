@@ -24,7 +24,8 @@ import academy.model.Session;
  */
 public final class PayAndBookDialog {
 
-    public static final int BOOK_AHEAD_DAYS = 28;
+    /** Students can book up to about 3 months ahead (into next year when it is late in the year). */
+    public static final int BOOK_AHEAD_DAYS = 90;
 
     private PayAndBookDialog() { }
 

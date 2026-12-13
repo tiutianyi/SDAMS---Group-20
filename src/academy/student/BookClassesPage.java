@@ -30,6 +30,8 @@ public class BookClassesPage implements Page {
     /* available tab */
     private final JTextField aSearch = UI.textField(20);
     private final JComboBox<String> aDiscipline = UI.combo();
+    private final JComboBox<String> aMonth = UI.combo();
+    private boolean fillingMonths;
     private final DefaultTableModel aModel = UI.model("Date", "Time", "Class", "Discipline", "Instructor", "Venue", "Seats Left", "Price", "Status");
     private final JTable aTable = UI.table(aModel);
     private final List<Session> aShown = new ArrayList<>();
@@ -50,6 +52,8 @@ public class BookClassesPage implements Page {
         for (String d : DataStore.disciplines()) aDiscipline.addItem(d);
         UI.onChange(aSearch, this::renderAvailable);
         UI.onSelect(aDiscipline, this::renderAvailable);
+        UI.onSelect(aMonth, () -> { if (!fillingMonths) renderAvailable(); });
+        aMonth.setPreferredSize(new java.awt.Dimension(160, 34));
         JButton book = UI.button("Pay & Book Selected Class");
         book.addActionListener(e -> bookSelected());
         aTable.getColumnModel().getColumn(8).setCellRenderer(new UI.BadgeRenderer());
@@ -57,9 +61,11 @@ public class BookClassesPage implements Page {
 
         JPanel aTop = new JPanel(new BorderLayout());
         aTop.setOpaque(false);
-        aTop.add(UI.toolbar(UI.field("Search", aSearch), UI.field("Discipline", aDiscipline)), BorderLayout.WEST);
+        aTop.add(UI.toolbar(UI.field("Search", aSearch), UI.field("Discipline", aDiscipline), UI.field("Month", aMonth)),
+                BorderLayout.WEST);
         aTop.add(UI.toolbar(UI.field(" ", book)), BorderLayout.EAST);
-        JPanel available = tabPanel(aTop, aTable, "Showing classes for the next " + BOOK_AHEAD_DAYS + " days. You pay when you book; each session is charged separately.");
+        JPanel available = tabPanel(aTop, aTable, "You can book up to " + BOOK_AHEAD_DAYS + " days (about 3 months) ahead. Use Month to jump to a month. "
+                + "You pay when you book; each session is charged separately.");
 
         /* ----- My bookings tab ----- */
         for (String s : new String[] { "All Status", "Booked", "Completed", "Cancelled" }) mStatus.addItem(s);
@@ -102,8 +108,25 @@ public class BookClassesPage implements Page {
     @Override
     public void refresh() {
         Billing.processInstructorCancellations(studentId);
+        fillMonths();
         renderAvailable();
         renderMine();
+    }
+
+    /** Months students can book in, e.g. December 2026, January 2027 ... (rebuilt each time, keeps the choice). */
+    private void fillMonths() {
+        Object keep = aMonth.getSelectedItem();
+        fillingMonths = true;
+        aMonth.removeAllItems();
+        aMonth.addItem("All Months");
+        LocalDate today = LocalDate.now();
+        for (java.time.YearMonth m = java.time.YearMonth.from(today);
+             !m.isAfter(java.time.YearMonth.from(today.plusDays(BOOK_AHEAD_DAYS))); m = m.plusMonths(1)) {
+            aMonth.addItem(Format.month(m));
+        }
+        aMonth.setSelectedItem(keep == null ? "All Months" : keep);
+        if (aMonth.getSelectedIndex() < 0) aMonth.setSelectedIndex(0);
+        fillingMonths = false;
     }
 
     private Booking myActiveBooking(String classId, LocalDate date) {
@@ -117,6 +140,7 @@ public class BookClassesPage implements Page {
     private void renderAvailable() {
         String q = aSearch.getText().trim().toLowerCase();
         String disc = (String) aDiscipline.getSelectedItem();
+        String month = aMonth.getSelectedIndex() <= 0 ? null : (String) aMonth.getSelectedItem();
         aModel.setRowCount(0);
         aShown.clear();
         LocalDate today = LocalDate.now();
@@ -125,6 +149,7 @@ public class BookClassesPage implements Page {
             ClassInfo c = s.getClassInfo();
             String instructor = DataStore.instructor(c.getInstructorId()).getName();
             if (disc != null && !disc.startsWith("All") && !c.getDiscipline().equals(disc)) continue;
+            if (month != null && !Format.month(java.time.YearMonth.from(s.getDate())).equals(month)) continue;
             String text = (c.getName() + " " + instructor + " " + c.getVenue() + " " + c.getDiscipline() + " "
                     + Format.date(s.getDate())).toLowerCase();
             if (!q.isEmpty() && !text.contains(q)) continue;
